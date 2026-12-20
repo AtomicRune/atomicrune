@@ -2,6 +2,8 @@
 
 **Settlement by preimage. BTC ⇄ Runes, no bridge.**
 
+**$ATOMICRUNE** · CA `9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE` · Program `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U` (mainnet, immutable) · [atomicrune.com](https://www.atomicrune.com)
+
 AtomicRune is an atomic-swap protocol between Bitcoin and tokens on Solana (any SPL token, so any Rune that has been brought to Solana). A swap is two locks that only open with the same secret: the maker locks tokens in a hash-locked escrow PDA on Solana, the taker locks BTC in a Taproot HTLC behind the same SHA-256 hash. Claiming one side publishes the preimage that opens the other. If anyone stalls, timelocks refund both sides. No bridge, no custodian, no fees, no operator.
 
 Live at [atomicrune.com](https://www.atomicrune.com) · app at [atomicrune.com/app](https://www.atomicrune.com/app) · [@TryAtomicRune](https://x.com/TryAtomicRune)
