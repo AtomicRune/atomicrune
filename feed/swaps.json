@@ -23,7 +23,8 @@
     "btcFund": "da9beabb7270e3a79f9e421bd36cc0b7ef096494c7acd7ad08bd461d3a047f45",
     "btcClaim": "af7b72f497c9576ab8ea9ea31e605ec2b93f017c63cb939a308af3a581171d84",
     "solClaim": "5uGmKn2kixJGm6uyRd6qZzkVQtnPE1bLoTNmqgj7FV2Y7eHuqKxB6F1pgxuixdUu5ZnhTivgJvrrhp3ULiyZYYmR"
-   }
+   },
+   "decimals": 6
   }
  ],
  "funded": 1,
