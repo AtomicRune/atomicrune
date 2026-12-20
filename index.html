@@ -57,6 +57,7 @@ p{margin:0}
 .pill.hot{background:var(--ember);color:#2B1700}
 @media(hover:hover){.pill:hover{transform:translateY(-1px);background:var(--char)}.pill.ghost:hover{background:#fff;box-shadow:inset 0 0 0 1px var(--ink)}.pill.hot:hover{background:var(--amber)}}
 
+.devrun{margin:14px 0 0;font-size:13.5px;color:var(--ash);line-height:1.6}.devrun a{color:var(--char);text-decoration:underline;text-underline-offset:3px}.devrun b{color:var(--ink);font-weight:600}
 /* nav */
 .nav{position:absolute;top:0;left:0;right:0;z-index:40}
 .nav .wrap{display:flex;align-items:center;gap:32px;height:76px}
@@ -331,6 +332,7 @@ footer{padding:0 0 40px}
       </div>
       <div class="foot" id="ledgerFoot"><span>Offers <b>—</b></span><span>Settled <b>—</b></span><span>Refunded <b>—</b></span><span>Sats swapped <b>—</b></span></div>
     </div>
+    <p class="devrun" id="devRun"></p>
   </div>
 </section>
 
@@ -507,9 +509,10 @@ footer{padding:0 0 40px}
     txt('tOpen',open.length);txt('tSettled',settled.length);txt('cOpen',open.length);txt('cSettled',settled.length);txt('cRefunded',refunded.length);txt('cFunded',d.funded??'—');txt('cMedian',d.medianSettleMin!=null?d.medianSettleMin+'<small>min</small>':'—');
     if(d.slot)txt('rSlot',nf(d.slot));if(d.network==='devnet')txt('cChip','<i></i>Mainnet program · devnet test ledger');
     const ex=a=>`https://solscan.io/account/${a}${d.network==='devnet'?'?cluster=devnet':''}`;
-    txt('ledgerRows',o.slice(0,10).map(x=>`<tr><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">${sh(x.escrow)}</a></td><td class="m">${x.createdAt.slice(0,10)}</td><td class="m">${sh(x.mint)}</td><td class="m">${nf(x.amount)}</td><td class="m">${nf(x.wantSats)} sat</td><td class="m">${x.htlc?sh(x.htlc):'—'}</td><td><span class="tag ${x.status==='claimed'?'paid':x.status==='open'?'on':'no'}">${x.status==='claimed'?'settled':x.status}</span></td><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">sol</a>${x.preimage?' · secret public':''}</td></tr>`).join('')||'<tr><td colspan="8" style="color:var(--ash)">No offers yet.</td></tr>');
+    if(!o.length)txt('ledgerRows','<tr><td colspan="8" style="color:var(--ash)">Mainnet ledger: no swaps settled yet. The first one will appear here with both receipts, the Solana claim and the Bitcoin spend. <a href="https://solscan.io/account/5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U" target="_blank" rel="noopener" style="color:var(--char);text-decoration:underline">Program on Solscan</a></td></tr>'); else txt('ledgerRows',o.slice(0,10).map(x=>`<tr><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">${sh(x.escrow)}</a></td><td class="m">${x.createdAt.slice(0,10)}</td><td class="m">${sh(x.mint)}</td><td class="m">${nf(x.amount)}</td><td class="m">${nf(x.wantSats)} sat</td><td class="m">${x.htlc?sh(x.htlc):'—'}</td><td><span class="tag ${x.status==='claimed'?'paid':x.status==='open'?'on':'no'}">${x.status==='claimed'?'settled':x.status}</span></td><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">sol</a>${x.preimage?' · secret public':''}</td></tr>`).join('')||'<tr><td colspan="8" style="color:var(--ash)">No offers yet.</td></tr>');
     txt('ledgerFoot',`<span>Offers <b>${o.length}</b></span><span>Settled <b>${settled.length}</b></span><span>Refunded <b>${refunded.length}</b></span><span>Sats swapped <b>${nf(settled.reduce((a,x)=>a+Number(x.wantSats),0))}</b></span>`);
   }).catch(()=>{txt('ledgerRows','<tr><td colspan="8" style="color:var(--ash)">Feed not published yet.</td></tr>')});
+  fetch('/feed/swaps-devnet.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{const o=d.offers||[];if(!o.length)return;const st=o.filter(x=>x.status==='claimed').length,rf=o.filter(x=>x.status==='refunded').length;const links=o.map((x,i)=>`<a href="https://solscan.io/account/${x.escrow}?cluster=devnet" target="_blank" rel="noopener">${sh(x.escrow)}</a>`).join(' · ');txt('devRun',`<b>Devnet test run</b> (not counted above): ${o.length} offers, ${st} settled, ${rf} refunded, every receipt public. Escrows: ${links}`)}).catch(()=>{});
 })();
 </script>
 </body>

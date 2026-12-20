@@ -1,1 +1,9 @@
-{"network":"devnet","program":"5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U","slot":531315897,"offers":[{"escrow":"Hm1e6u6rdETjNyojTYTsGB4vAPw4fVLRjL4Hz9y5MxC6","maker":"AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G","mint":"8vVdJr39pAwfei4sw9jrzBokAYEwm7d3fZk95B2nmAn8","amount":"1000000","wantSats":"1000","hash":"a00b0cce13bbf56a01e20adb93f8510efb12f33b2db9dbac4e572d13b7162778","preimage":null,"expiry":1796852841,"createdAt":"2026-12-09T21:15:41.000Z","status":"open","btcCsvBlocks":36,"htlc":null},{"escrow":"5AFypJWMho5oyE95un6eVLLQcWwJfHz6JQGVBnfReHBg","maker":"AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G","mint":"8vVdJr39pAwfei4sw9jrzBokAYEwm7d3fZk95B2nmAn8","amount":"250000000","wantSats":"150000","hash":"a00b0cce13bbf56a01e20adb93f8510efb12f33b2db9dbac4e572d13b7162778","preimage":"6c7b32501e85ed8b2bf54a5def6bcecbed65248ae6d3bc201c15ab23e50a84ca","expiry":1796854538,"createdAt":"2026-12-09T21:15:39.000Z","status":"claimed","btcCsvBlocks":36,"htlc":null},{"escrow":"2RnFRdxtZ9nPRNtcyHW35N959c6AtkynmKKHP3VqokN7","maker":"AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G","mint":"7NcqM6FHNfhao3sv7FF67or5A9aXVvQnjmRcBsGis6Q3","amount":"1000000","wantSats":"1000","hash":"e3c61b6809a6465d9e1f2bb264b5f1184ef57ce7c1090992ee9d41af0a019f62","preimage":null,"expiry":1796852312,"createdAt":"2026-12-09T21:06:52.000Z","status":"open","btcCsvBlocks":36,"htlc":null},{"escrow":"jphBdiscjCm1mP2oEEfSWEwRZptcpfDqKZpi8hvH1NC","maker":"AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G","mint":"7NcqM6FHNfhao3sv7FF67or5A9aXVvQnjmRcBsGis6Q3","amount":"250000000","wantSats":"150000","hash":"e3c61b6809a6465d9e1f2bb264b5f1184ef57ce7c1090992ee9d41af0a019f62","preimage":"29a8591a7c31fd72baec904e7d9366bcb43bc78105b62802d2d4a5e34498960f","expiry":1796854009,"createdAt":"2026-12-09T21:06:49.000Z","status":"claimed","btcCsvBlocks":36,"htlc":null}],"funded":null,"medianSettleMin":null,"at":"2026-12-09T21:18:45.417Z"}
+{
+ "network": "mainnet",
+ "program": "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U",
+ "slot": null,
+ "offers": [],
+ "funded": 0,
+ "medianSettleMin": null,
+ "at": "2026-12-20T14:59:10.000Z"
+}
