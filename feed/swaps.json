@@ -1,9 +1,32 @@
 {
  "network": "mainnet",
  "program": "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U",
- "slot": null,
- "offers": [],
- "funded": 0,
- "medianSettleMin": null,
- "at": "2026-12-20T14:59:10.000Z"
+ "slot": 483864282,
+ "offers": [
+  {
+   "escrow": "Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht",
+   "maker": "AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G",
+   "mint": "8QnFSmxgLAq1sRvgsBjVPwMCFkFa9RBmzQWrQX1wdcZm",
+   "amount": "1000000000",
+   "wantSats": "2000",
+   "hash": "48a1d59250fff39762fe7c15c13ef88a10b8cd5caa46a004d912dc96850685d8",
+   "preimage": "38f3de1c9dd1934b33672d5c154b79324166fe5fa28aa7108056ce30090d71ff",
+   "expiry": 1797868139,
+   "createdAt": "2026-12-20T15:48:59.000Z",
+   "settledAt": "2026-12-20T16:14:45.000Z",
+   "status": "claimed",
+   "btcCsvBlocks": 36,
+   "htlc": "bc1pheek7xae2g30dq3hnsyqmzcng0c94e4plp5q7psr3ccu66rhf98s6et6wt",
+   "receipts": {
+    "lock": "jWA7bfjbxYp7LhVhhvm5xC9gnf84UkkKQZdoowA8pKWgeUNtC9iLTvD27VnD1dfbDiTbFiACYMbDEwjzzRBPMLZ",
+    "accept": "2dnJBnvLuzvKMfE4zgkUKsMMNjbhgCRvJKY7WQrVUeYZuNeesKWBQmxMBkTr1QK6edZSsfenXCcnitZAny6F3Nhz",
+    "btcFund": "da9beabb7270e3a79f9e421bd36cc0b7ef096494c7acd7ad08bd461d3a047f45",
+    "btcClaim": "af7b72f497c9576ab8ea9ea31e605ec2b93f017c63cb939a308af3a581171d84",
+    "solClaim": "5uGmKn2kixJGm6uyRd6qZzkVQtnPE1bLoTNmqgj7FV2Y7eHuqKxB6F1pgxuixdUu5ZnhTivgJvrrhp3ULiyZYYmR"
+   }
+  }
+ ],
+ "funded": 1,
+ "medianSettleMin": 26,
+ "at": "2026-12-20T16:15:22.734897Z"
 }
