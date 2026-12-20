@@ -63,11 +63,12 @@ p{margin:0}
 .brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:17px;letter-spacing:.08em;color:var(--ink)}
 .brand img{width:30px;height:30px;display:block}
 .nav ul{display:flex;gap:26px;list-style:none;margin:0 0 0 auto;padding:0}
-.nav ul a{font-size:14.5px;color:var(--char);transition:color .2s}
+.nav ul a{font-size:14.5px;color:var(--char);transition:color .2s;white-space:nowrap}
 .nav ul a:hover{color:var(--deep)}
 .nav ul a.gh{display:inline-flex;align-items:center;color:var(--ink)}
 .nav .pill{padding:11px 18px;font-size:14px}
-@media(max-width:860px){.nav ul{display:none}}
+@media(max-width:1240px){.nav ul{gap:18px}.nav .wrap{gap:22px}}
+@media(max-width:1040px){.nav ul{display:none}}
 
 /* hero with the glass tokens */
 .hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding:100px 0 22px;overflow:hidden;isolation:isolate}
