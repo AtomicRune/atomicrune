@@ -1,0 +1,22 @@
+[toolchain]
+anchor_version = "0.31.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+atomicrune_swap = "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U"
+
+[programs.mainnet]
+atomicrune_swap = "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U"
+
+[registry]
+url = "https://api.apr.dev"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "node tests/swap.test.mjs"

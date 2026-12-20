@@ -1,0 +1,40 @@
+# AtomicRune Swap
+
+Atomic swaps between Bitcoin and tokens on Solana (any SPL token, so any bridged Rune), by hashlock. No bridge, no custodian, no fees, no operator.
+
+```
+maker (has Runes, wants BTC)                      taker (has BTC, wants Runes)
+  1. lock(amount, hash=sha256(s), expiry) ──▶ Solana program: escrow PDA + vault
+                                              2. pay sats to Taproot HTLC(hash, maker_key, taker_key, N blocks) ◀──
+  3. claim BTC: spend the HTLC revealing s ──▶ Bitcoin
+                                              4. claim(s) on Solana: tokens move to the taker ◀──
+  timeouts: expiry returns the Runes to the maker · N blocks return the BTC to the taker
+```
+
+## Layout
+
+- `programs/atomicrune_swap/` the Solana program (Rust, anchor-lang). Four instructions: `lock`, `accept`, `claim`, `refund`. The escrow account is the order. Preimage is stored on chain at claim.
+- `client/solana-swap.js` instruction builders and account decoder (Anchor-compatible discriminators, no IDL needed).
+- `client/btc-htlc.js` the Taproot HTLC: claim leaf `OP_SHA256 <h> OP_EQUALVERIFY <maker> OP_CHECKSIG`, refund leaf `<n> OP_CSV OP_DROP <taker> OP_CHECKSIG`, NUMS internal key; claim/refund PSBT builders; preimage extraction from a witness.
+- `app/main.js` the browser app (Phantom + Unisat), bundled with esbuild to `../app/swap.js`; the page is `../app/index.html`, served at www.atomicrune.com/app.
+- `tests/swap.test.mjs` offline Bitcoin tests, and the devnet end-to-end (`--devnet`): lock, wrong preimage rejected, claim, refund guard, expiry guard, listing.
+
+## Build and deploy
+
+```bash
+# toolchain: rustup + Solana CLI (cargo build-sbf). No Anchor CLI needed.
+cargo build-sbf --manifest-path programs/atomicrune_swap/Cargo.toml
+solana program deploy target/deploy/atomicrune_swap.so --program-id target/deploy/atomicrune_swap-keypair.json -u devnet
+npm test                 # Bitcoin HTLC, offline
+npm run test:devnet      # full flow on devnet (needs a funded deployer keypair)
+npx esbuild app/main.js --bundle --format=iife --platform=browser --minify --inject:./app/shim.js --alias:node:crypto=./app/crypto-shim.js --outfile=../app/swap.js
+```
+
+Devnet program: `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U`. For mainnet: deploy with the same keypair (or a fresh one), then `solana program set-upgrade-authority <id> --final` so the program can never change, and point `app/index.html`'s `ATOMICRUNE_SWAP` config at mainnet.
+
+## Safety rules the app enforces
+
+- Expiry between 30 minutes and 14 days (program).
+- The taker's BTC refund (N blocks) must open before the maker's expiry, with at least an hour on each side (app calculator).
+- The maker's secret is generated in the browser and stored only in `localStorage` under the escrow address.
+- Anyone can finish a taker's Solana claim once the preimage is public on Bitcoin, as long as the expiry has not passed.

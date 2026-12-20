@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AtomicRune</title>
+<meta name="description" content="AtomicRune settles BTC ⇄ Runes swaps by preimage: a hash-locked escrow on Solana and a Taproot HTLC on Bitcoin, opened by the same secret. No bridge, no custodian, no fees.">
+<meta name="theme-color" content="#F2F1EE">
+<meta name="color-scheme" content="light">
+<meta property="og:title" content="AtomicRune · Settlement by preimage. BTC ⇄ Runes, no bridge.">
+<meta property="og:description" content="Hash-locked execution across Bitcoin and Solana. One preimage opens both locks; timelocks unwind anything that stalls. No bridge, no custodian, no fees.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://www.atomicrune.com/brand/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@TryAtomicRune">
+<meta name="twitter:image" content="https://www.atomicrune.com/brand/og.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/brand/mark-coin-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/brand/mark-coin-192.png">
+<link rel="apple-touch-icon" href="/brand/mark-coin-1024.png">
+<style>
+@font-face{font-family:Manrope;font-weight:200 800;font-display:swap;src:url(fonts/manrope-var.woff2) format("woff2")}
+@font-face{font-family:"Spline Sans Mono";font-weight:300 700;font-display:swap;src:url(fonts/spline-sans-mono-var.woff2) format("woff2")}
+:root{
+  --paper:#F2F1EE;--fog:#F8F7F5;--mist:#E9E7E3;--hair:#DAD7D1;--ash:#A39E97;--smoke:#6B665F;--char:#2A2724;--rim:#151311;--ink:#0B0A09;
+  --ember:#F0780A;--emtext:#F0780A;--amber:#FFA733;--deep:#F0780A;--whitehot:#FFF3DC;--paid:#15803D;
+  --sans:Manrope,"Helvetica Neue",Arial,sans-serif;--mono:"Spline Sans Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);--gut:clamp(20px,4.5vw,76px);--max:1320px;
+}
+*{box-sizing:border-box}
+html{background:var(--paper);color-scheme:light;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--char);font-family:var(--sans);font-size:16.5px;line-height:1.55;font-feature-settings:"ss01","cv01";-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ember);outline-offset:3px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--smoke)}
+.eyebrow b{color:var(--deep);font-weight:500}
+h1,h2,h3{font-family:var(--sans);margin:0;text-wrap:balance;color:var(--ink)}
+h2{font-size:clamp(32px,4.2vw,56px);font-weight:600;line-height:1.02;letter-spacing:-.03em}
+h3{font-size:21px;font-weight:600;letter-spacing:-.015em;line-height:1.15}
+p{margin:0}
+.lede{font-size:19px;line-height:1.5;color:var(--char);max-width:56ch}
+.sec{padding:clamp(72px,9vw,128px) 0;position:relative}
+.sec + .sec{border-top:1px solid var(--hair)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(24px,5vw,80px);align-items:end;margin-bottom:clamp(36px,5vw,64px)}
+.head .eyebrow{margin-bottom:16px}
+.head .lede{justify-self:end;font-size:17.5px;color:var(--smoke)}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--hair);border-radius:999px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--smoke);background:#fff}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--ember);box-shadow:0 0 10px var(--ember)}
+.chip.live i{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:15px 24px;border-radius:999px;font-weight:500;font-size:15.5px;letter-spacing:-.005em;background:var(--ink);color:#fff;transition:background .25s var(--ease),transform .25s var(--ease)}
+.pill svg{width:16px;height:16px}
+.pill.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair)}
+.pill.hot{background:var(--ember);color:#2B1700}
+@media(hover:hover){.pill:hover{transform:translateY(-1px);background:var(--char)}.pill.ghost:hover{background:#fff;box-shadow:inset 0 0 0 1px var(--ink)}.pill.hot:hover{background:var(--amber)}}
+
+/* nav */
+.nav{position:absolute;top:0;left:0;right:0;z-index:40}
+.nav .wrap{display:flex;align-items:center;gap:32px;height:76px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:17px;letter-spacing:.08em;color:var(--ink)}
+.brand img{width:30px;height:30px;display:block}
+.nav ul{display:flex;gap:26px;list-style:none;margin:0 0 0 auto;padding:0}
+.nav ul a{font-size:14.5px;color:var(--char);transition:color .2s}
+.nav ul a:hover{color:var(--deep)}
+.nav .pill{padding:11px 18px;font-size:14px}
+@media(max-width:860px){.nav ul{display:none}}
+
+/* hero with the glass tokens */
+.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding:100px 0 22px;overflow:hidden;isolation:isolate}
+.coins{position:absolute;inset:0;z-index:0;background:var(--paper)}
+.fade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,var(--paper) 0%,rgb(242 241 238/.9) 26%,rgb(242 241 238/0) 50%)}
+.hero .wrap{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px;align-items:end}
+.hero h1{font-size:clamp(34px,4.5vw,66px);font-weight:600;line-height:1;letter-spacing:-.04em;max-width:14ch}
+.hero h1 em{font-style:normal;color:var(--emtext)}
+.hero .eyebrow{margin-bottom:16px}
+.hero .lede{margin-top:20px;max-width:50ch;font-size:17px}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.hero .cta .pill{pointer-events:auto}
+.ruler{position:relative;z-index:2;margin-top:34px;padding-top:12px;border-top:1px solid var(--hair);background:repeating-linear-gradient(90deg,var(--hair) 0 1px,transparent 1px 12px) top left/100% 6px no-repeat;display:flex;gap:28px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke)}
+.ruler b{color:var(--ink);font-weight:500}.ruler .hint{margin-left:auto;color:var(--ash)}
+.tiles{position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+@media(max-width:960px){.hero{min-height:0;padding-top:110px}.hero .wrap{grid-template-columns:1fr}.fade{background:linear-gradient(180deg,rgb(242 241 238/.78),rgb(242 241 238/.78))}.ruler .hint{display:none}}
+
+/* instruments under the hero: paper tiles */
+
+.tile{background:#fff;border:1px solid var(--hair);border-radius:12px;padding:16px 18px;min-width:0}
+.tile .k{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke);margin-bottom:8px}
+.tile .v{font-family:var(--mono);font-size:22px;font-weight:500;color:var(--ink);letter-spacing:-.01em}
+.tile .v small{font-size:12px;color:var(--smoke);margin-left:6px;font-weight:400}
+.tile .s{font-size:13px;color:var(--smoke);margin-top:6px}
+@media(max-width:860px){.tiles{grid-template-columns:repeat(2,1fr)}}
+
+/* current run: the one dark object on the page */
+.run{padding:clamp(40px,5vw,72px) 0 clamp(56px,7vw,96px)}
+.card{position:relative;border-radius:18px;background:var(--rim);color:var(--whitehot);overflow:hidden;isolation:isolate}
+#field{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;opacity:.9}
+.card > .in{position:relative;z-index:1}
+.card .top{display:flex;align-items:center;gap:16px;padding:20px 26px;border-bottom:1px solid rgba(255,241,208,.1);flex-wrap:wrap}
+.card .top h3{font-size:18px;color:var(--whitehot)}
+.card .top .right{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.card .chip{background:rgba(255,241,208,.06);border-color:rgba(255,241,208,.16);color:#CFC4B0}
+.inst{display:grid;grid-template-columns:repeat(5,1fr)}
+.inst > div{padding:24px 26px;border-right:1px solid rgba(255,241,208,.1);min-width:0}
+.inst > div:last-child{border-right:0}
+.inst .k{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#A89C86}
+.inst .v{font-size:clamp(30px,3vw,42px);font-weight:600;letter-spacing:-.04em;line-height:1;margin-top:10px;color:#fff;font-variant-numeric:tabular-nums}
+.inst .v small{font-family:var(--mono);font-size:13px;color:#A89C86;letter-spacing:0;font-weight:400;margin-left:6px}
+.inst .s{font-size:13.5px;color:#A89C86;margin-top:10px;line-height:1.4}
+.gauge{height:6px;border-radius:3px;background:rgba(255,241,208,.12);margin-top:14px;position:relative;overflow:hidden}
+.gauge b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#9A4E08,var(--ember) 60%,var(--amber));border-radius:3px}
+.gauge i{position:absolute;right:0;top:-2px;bottom:-2px;width:2px;background:var(--whitehot)}
+.receipts{display:flex;gap:10px 22px;flex-wrap:wrap;padding:16px 26px;border-top:1px solid rgba(255,241,208,.1);font-family:var(--mono);font-size:12.5px;color:#A89C86}
+.receipts a{color:#E6DCC8;border-bottom:1px solid rgba(255,241,208,.25);transition:color .2s,border-color .2s}
+.receipts a:hover{color:var(--amber);border-color:var(--amber)}
+.receipts a::after{content:" ↗";color:#A89C86}
+@media(max-width:1060px){.inst{grid-template-columns:repeat(3,1fr)}.inst > div{border-bottom:1px solid rgba(255,241,208,.1)}.inst > div:nth-child(3n){border-right:0}}
+@media(max-width:640px){.inst{grid-template-columns:repeat(2,1fr)}.inst > div:nth-child(3n){border-right:1px solid rgba(255,241,208,.1)}.inst > div:nth-child(2n){border-right:0}}
+
+/* the loop */
+.loop{display:grid;grid-template-columns:repeat(5,1fr);gap:0;position:relative;margin-top:8px;border-top:1px solid var(--hair)}
+.st{position:relative;padding:28px 22px 0 0}
+.st::before{content:"";position:absolute;left:0;top:-1px;width:48px;height:2px;background:var(--ember)}
+.st .dot{width:48px;height:48px;border-radius:12px;background:#fff;border:1px solid var(--hair);display:grid;place-items:center}
+.st .dot svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.st:nth-child(5) .dot{background:var(--ember);border-color:var(--ember)}
+.st:nth-child(5) .dot svg{stroke:#2B1700}
+.st h3{margin-top:20px;font-size:20px}
+.st .n{font-family:var(--mono);font-size:13px;color:var(--deep);margin-top:8px}
+.st p{font-size:14.5px;color:var(--smoke);margin-top:10px;line-height:1.5;max-width:26ch}
+@media(max-width:1000px){.loop{grid-template-columns:1fr;border-top:0;gap:28px}.st{display:grid;grid-template-columns:48px 1fr;gap:0 20px;padding:0}.st::before{display:none}.st h3{grid-column:2;margin-top:2px}.st .n,.st p{grid-column:2}.st p{max-width:52ch}}
+
+/* ledger */
+.table{border:1px solid var(--hair);border-radius:14px;overflow:hidden;background:#fff}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke);font-weight:500;text-align:left;padding:14px 16px;border-bottom:1px solid var(--hair);background:var(--fog)}
+td{padding:15px 16px;border-bottom:1px solid var(--hair);color:var(--char);vertical-align:middle;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+td.m{font-family:var(--mono);font-size:13px}
+td .bar{display:inline-block;width:90px;height:5px;background:var(--mist);border-radius:3px;vertical-align:middle;margin-right:10px;position:relative;overflow:hidden}
+td .bar b{position:absolute;left:0;top:0;bottom:0;background:var(--ember);border-radius:3px}
+.tag{display:inline-block;padding:3px 8px;border-radius:3px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.tag.no{background:var(--mist);color:var(--smoke)}
+.tag.on{background:rgba(255,77,20,.12);color:var(--deep)}
+td a{color:var(--char);border-bottom:1px solid var(--hair)}
+td a:hover{color:var(--deep);border-color:var(--deep)}
+.table .foot{display:flex;gap:16px 28px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid var(--hair);font-size:13.5px;color:var(--smoke);background:var(--fog)}
+.table .foot b{color:var(--ink);font-weight:500;font-family:var(--mono)}
+
+/* math */
+.math{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,56px);align-items:start}
+.panel{border:1px solid var(--hair);border-radius:14px;background:#fff;padding:26px}
+.ctl{display:grid;gap:8px;padding:16px 0;border-bottom:1px solid var(--hair)}
+.ctl:first-child{padding-top:0}
+.ctl:last-of-type{border-bottom:0}
+.ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--char)}
+.ctl label output{font-family:var(--mono);font-size:15px;color:var(--ink);font-weight:500}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--mist);border-radius:2px}
+input[type=range]::-moz-range-track{height:3px;background:var(--mist);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ember);border:3px solid #fff;box-shadow:0 0 0 1px var(--ember);margin-top:-7.5px}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--ember);border:3px solid #fff;box-shadow:0 0 0 1px var(--ember)}
+.ctl .hint2{font-size:12.5px;color:var(--smoke)}
+.out{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--hair);border:1px solid var(--hair);border-radius:14px;overflow:hidden}
+.out div{background:#fff;padding:20px}
+.out .k{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke)}
+.out .v{font-size:clamp(26px,2.6vw,36px);font-weight:600;letter-spacing:-.04em;margin-top:8px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1}
+.out .v small{font-family:var(--mono);font-size:12.5px;color:var(--smoke);font-weight:400;letter-spacing:0;margin-left:4px}
+.out .s{font-size:13px;color:var(--smoke);margin-top:8px}
+.out .v.neg{color:var(--deep)}.out .v.pos{color:var(--paid)}
+.chart{margin-top:16px;border:1px solid var(--hair);border-radius:14px;background:#fff;padding:18px 18px 10px}
+.chart .t{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--smoke);margin-bottom:8px}
+.chart svg{width:100%;height:auto;display:block}
+.verdict{margin-top:16px;padding:18px 20px;border-left:2px solid var(--ember);background:linear-gradient(90deg,rgba(255,77,20,.07),transparent);font-size:15px;color:var(--char);line-height:1.5}
+.verdict b{color:var(--ink);font-weight:600}
+@media(max-width:960px){.math{grid-template-columns:1fr}}
+@media(max-width:600px){.out{grid-template-columns:1fr 1fr}}
+
+/* token */
+.tok{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,4vw,64px);align-items:start}
+.split .bar{display:flex;height:54px;border-radius:10px;overflow:hidden;border:1px solid var(--hair)}
+.split .bar div{display:grid;place-items:center;font-family:var(--mono);font-size:13px;font-weight:500;color:#2B1700}
+.split .bar .a{background:var(--ember);flex:100}
+.split .bar .b{background:var(--amber);flex:30}
+.split .bar .c{background:var(--mist);flex:20;color:var(--char)}
+.split ul{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.split li{display:grid;grid-template-columns:14px 70px 1fr;gap:14px;align-items:baseline;font-size:15px;color:var(--char)}
+.split li i{width:12px;height:12px;border-radius:3px;display:inline-block;transform:translateY(1px)}
+.split li .m{font-family:var(--mono);color:var(--ink);font-weight:500}
+.split li b{color:var(--ink);font-weight:600}
+.facts{display:grid;border:1px solid var(--hair);border-radius:14px;overflow:hidden;background:#fff}
+.facts div{display:grid;grid-template-columns:140px 1fr;gap:16px;padding:16px 20px;border-bottom:1px solid var(--hair);font-size:14.5px;align-items:baseline}
+.facts div:last-child{border-bottom:0}
+.facts .k{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke)}
+.facts .v{color:var(--char)}
+.facts .v b{color:var(--ink);font-weight:600}
+.facts .v code{font-family:var(--mono);font-size:12.5px;color:var(--deep);word-break:break-all}
+@media(max-width:960px){.tok{grid-template-columns:1fr}}
+
+/* answers */
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(22px,3vw,44px) clamp(28px,5vw,80px)}
+.qa div{padding-top:18px;border-top:1px solid var(--hair)}
+.qa div h3{font-size:19px}
+.qa div p{margin-top:10px;font-size:15px;color:var(--smoke);line-height:1.55}
+@media(max-width:760px){.qa{grid-template-columns:1fr}}
+
+/* footer */
+footer{padding:0 0 40px}
+.band{position:relative;overflow:hidden;isolation:isolate;background:var(--ink);color:#fff;border-radius:22px;padding:clamp(40px,5vw,72px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center;min-height:320px}
+#bandcoins{position:absolute;inset:0;z-index:0;background:var(--ink)}
+.band > *:not(#bandcoins){position:relative;z-index:1}
+.band .pill{pointer-events:auto}
+.band h2{color:#fff;font-size:clamp(34px,4.6vw,64px);font-weight:600}
+.band p{color:#B9B2A6;margin-top:12px;max-width:44ch}
+.band .pill{background:#fff;color:var(--ink)}
+.band .pill:hover{background:var(--mist)}
+.mark{font-weight:600;font-size:clamp(56px,12.5vw,190px);line-height:.85;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:1.5px var(--ash);margin:clamp(28px,4vw,56px) 0 20px;user-select:none}
+.foot{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:start;font-size:13.5px;color:var(--smoke)}
+.foot .ca{font-family:var(--mono);font-size:12.5px;color:var(--char);word-break:break-all}
+.foot .ca span{color:var(--smoke)}.ca code{font-family:inherit}.ca .copy{font:inherit;font-size:11px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--hair);background:#fff;border-radius:999px;padding:2px 9px;margin-left:8px;cursor:pointer;color:var(--char)}.ca .copy:hover{border-color:var(--char)}
+.foot ul{list-style:none;margin:0;padding:0;display:flex;gap:22px}
+.foot ul a{color:var(--char)}.foot ul a:hover{color:var(--deep)}
+.foot .legal{grid-column:1/-1;max-width:90ch;line-height:1.5}
+@media(max-width:760px){.band{grid-template-columns:1fr}.foot{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="AtomicRune home">
+      <img src="/brand/mark-coin-256.png" alt="" width="30" height="30">
+      ATOMICRUNE
+    </a>
+    <ul>
+      <li><a href="#run">Live swaps</a></li>
+      <li><a href="#loop">The protocol</a></li>
+      <li><a href="#ledger">Ledger</a></li>
+      <li><a href="#math">Timelocks</a></li>
+      <li><a href="#token">Program</a></li>
+      <li><a href="#answers">Answers</a></li>
+    </ul>
+    <a class="pill" href="/app">Open the app</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="coins" id="coins" aria-hidden="true"></div>
+  <div class="fade"></div>
+  <div class="wrap">
+    <div>
+      <p class="eyebrow"><b>Atomic cross-chain execution</b> · Bitcoin ⇄ Runes on Solana</p>
+      <h1>Settlement by preimage.<br><em>BTC ⇄ Runes, no&nbsp;bridge.</em></h1>
+      <p class="lede">A hash-locked escrow PDA on Solana and a Taproot HTLC on Bitcoin, bound by the same SHA-256 commitment. Claiming one side publishes the preimage that opens the other; CSV and expiry timelocks unwind anything that stalls. No bridge, no custodian, no fees: three instructions, zero operators.</p>
+      <div class="cta">
+        <a class="pill" href="/app">Open the app <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        <a class="pill ghost" href="#loop">How settlement works</a>
+      </div>
+    </div>
+    <div></div>
+    <div class="ruler" style="grid-column:1/-1"><span>Bitcoin block <b id="rBlock">925,418</b></span><span>Solana slot <b id="rSlot">—</b></span><span>Program <b class="mono">5J3j…en5U</b></span><span>Protocol fee <b>0</b></span><span class="hint">Move over a ring to flick it · click to pulse</span></div>
+    <div class="tiles" style="grid-column:1/-1" aria-label="Protocol right now">
+  <div class="tile"><div class="k">Open offers</div><div class="v" id="tOpen">—</div><div class="s">Runes locked, waiting for BTC</div></div>
+  <div class="tile"><div class="k">Settled swaps</div><div class="v" id="tSettled">—</div><div class="s">Secret revealed on both chains</div></div>
+  <div class="tile"><div class="k">Custodians</div><div class="v">0</div><div class="s">Funds only move with the secret or the clock</div></div>
+  <div class="tile"><div class="k">Bitcoin fee</div><div class="v" id="tFee">— <small>sat/vB</small></div><div class="s">What a claim costs right now</div></div>
+</div>
+  </div>
+</header>
+
+
+<section class="run wrap" id="run">
+  <div class="card">
+    <canvas id="field"></canvas>
+    <div class="in">
+      <div class="top">
+        <span class="chip live" id="cChip"><i></i>Devnet · live</span>
+        <h3 id="cTitle">Swaps in flight: every offer is an escrow account on the program, every BTC lock a Taproot script</h3>
+        <div class="right"><span class="chip" id="cMode">read straight from the chains</span></div>
+      </div>
+      <div class="inst">
+        <div><div class="k">Open offers</div><div class="v" id="cOpen">—</div><div class="s" id="cOpenS">Tokens locked behind a hash, BTC side not funded yet.</div></div>
+        <div><div class="k">BTC locked</div><div class="v" id="cFunded">—</div><div class="s">HTLCs funded on Bitcoin, waiting for the maker to reveal.</div></div>
+        <div><div class="k">Settled</div><div class="v" id="cSettled">—</div><div class="s">Secret revealed on Bitcoin and used on Solana.</div></div>
+        <div><div class="k">Refunded</div><div class="v" id="cRefunded">—</div><div class="s">Expired without a taker; tokens went back by the clock.</div></div>
+        <div><div class="k">Median settle</div><div class="v" id="cMedian">—</div><div class="s">From BTC lock to tokens claimed.</div></div>
+      </div>
+      <div class="receipts">
+        <span>Verify</span>
+        <a href="https://solscan.io/account/5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U?cluster=devnet" target="_blank" rel="noopener">Program on Solscan</a>
+        <a href="/app">Open offers in the app</a>
+        <a href="#loop">Read the protocol</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="loop">
+  <div class="wrap">
+    <div class="head">
+      <div><p class="eyebrow">The protocol</p><h2>One secret. Two locks. Five steps.</h2></div>
+      <p class="lede">Nothing here trusts anyone. Each lock is a script or a program that only opens with the secret or with time. The steps are a sequence because each one depends on the previous one being on chain.</p>
+    </div>
+    <div class="loop">
+      <div class="st"><div class="dot"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>Lock</h3><div class="n">maker · Solana</div><p>The maker locks Runes in the program behind sha256(secret) with an expiry. The escrow account is the order: amount, sats wanted, Bitcoin key.</p></div>
+      <div class="st"><div class="dot"><svg viewBox="0 0 24 24"><path d="M12 3v18M7 7h8a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h9"/></svg></div><h3>Fund</h3><div class="n">taker · Bitcoin</div><p>The taker pays the sats to a Taproot script with the same hash. It pays the maker with the secret, or the taker back after N blocks.</p></div>
+      <div class="st"><div class="dot"><svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></div><h3>Reveal</h3><div class="n">maker · Bitcoin</div><p>The maker claims the BTC. Spending the script puts the secret in the witness, public on Bitcoin forever.</p></div>
+      <div class="st"><div class="dot"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></div><h3>Claim</h3><div class="n">taker · Solana</div><p>The app reads the secret from the Bitcoin transaction and sends it to the program. The Runes move to the taker.</p></div>
+      <div class="st"><div class="dot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div><h3>Timeout</h3><div class="n">nobody · both chains</div><p>If either side stalls, the expiry returns the Runes and the N blocks return the BTC. No path lets one party keep both.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="ledger">
+  <div class="wrap">
+    <div class="head">
+      <div><p class="eyebrow">Ledger</p><h2>Every swap, with its two receipts.</h2></div>
+      <p class="lede">A swap is one escrow on Solana and one script on Bitcoin. The ledger shows both, the state they are in, and the secret once it is public.</p>
+    </div>
+    <div class="table">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Escrow</th><th>Date</th><th>Mint</th><th>Amount</th><th>Wants</th><th>HTLC</th><th>State</th><th>Receipts</th></tr></thead>
+          <tbody id="ledgerRows"><tr><td colspan="8" style="color:var(--ash)">Loading from the program…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="foot" id="ledgerFoot"><span>Offers <b>—</b></span><span>Settled <b>—</b></span><span>Refunded <b>—</b></span><span>Sats swapped <b>—</b></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="math">
+  <div class="wrap">
+    <div class="head">
+      <div><p class="eyebrow">Timelocks</p><h2>Set the clocks so nobody can cheat.</h2></div>
+      <p class="lede">Two clocks protect a swap. The Runes return to the maker at the expiry. The BTC returns to the taker after N blocks. The maker must be able to claim the BTC before the taker can take it back, and the taker must be able to claim the Runes before they return to the maker.</p>
+    </div>
+    <div class="math">
+      <div class="panel">
+        <div class="ctl"><label for="vol">Maker's expiry on Solana <output id="volO">24 h</output></label><input type="range" id="vol" min="1" max="168" value="24"><span class="hint2">When unclaimed Runes go back to the maker.</span></div>
+        <div class="ctl"><label for="hp">Taker's refund on Bitcoin <output id="hpO">36 blocks</output></label><input type="range" id="hp" min="6" max="600" value="36"><span class="hint2">CSV blocks before the taker can take the BTC back (10 min each on average).</span></div>
+        <div class="ctl"><label for="hr">Bitcoin confirmations you wait for <output id="hrO">2</output></label><input type="range" id="hr" min="1" max="6" value="2"><span class="hint2">Before the maker trusts the HTLC is funded.</span></div>
+        <div class="ctl"><label for="px">Fee rate <output id="pxO">4 sat/vB</output></label><input type="range" id="px" min="1" max="200" value="4"><span class="hint2">Cost of the claim and refund transactions.</span></div>
+      </div>
+      <div>
+        <div class="out">
+          <div><div class="k">BTC refund opens</div><div class="v" id="oPh">6<small>h</small></div><div class="s" id="oSpend">after the funding confirms</div></div>
+          <div><div class="k">Maker's window</div><div class="v" id="oP">5.7<small>h</small></div><div class="s" id="oOdds">to claim BTC after waiting for confirmations</div></div>
+          <div><div class="k">Taker's window</div><div class="v" id="oWait">18<small>h</small></div><div class="s" id="oYear">to claim Runes after the secret is public</div></div>
+          <div><div class="k">Claim cost</div><div class="v" id="oCost">~600<small>sat</small></div><div class="s">one input, one output, script path</div></div>
+          <div><div class="k">Refund cost</div><div class="v" id="oRew">~560<small>sat</small></div><div class="s">same shape, CSV sequence</div></div>
+          <div><div class="k">Safe</div><div class="v pos" id="oEdge">yes</div><div class="s" id="oBreak">BTC refund shorter than expiry, both windows positive</div></div>
+        </div>
+        <div class="chart">
+          <div class="t"><span>Timeline of one swap</span><span id="cT">hours from the BTC lock</span></div>
+          <svg id="curve" viewBox="0 0 640 220" role="img" aria-label="Swap timeline"></svg>
+        </div>
+        <div class="verdict" id="verdict"><b>Safe.</b> The taker can reclaim BTC after 6 h; the maker has until then to claim it, and the taker then has 18 h to claim the Runes before they expire.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="token">
+  <div class="wrap">
+    <div class="head">
+      <div><p class="eyebrow">Program</p><h2>No admin. No fees. No upgrade key.</h2></div>
+      <p class="lede">The program has three instructions and no owner. Once deployed with its upgrade authority burned, nobody, including us, can change what it does. The $ATOMICRUNE token is a key: it opens the relay API and priority listing in the app. It is not required to swap.</p>
+    </div>
+    <div class="tok">
+      <div>
+        <div class="split">
+          <div class="bar" aria-label="Three instructions"><div class="a">lock</div><div class="b">claim</div><div class="c">refund</div></div>
+          <ul>
+            <li><i style="background:var(--ember)"></i><span class="m">lock</span><span><b>Maker.</b> Moves tokens into a vault owned by the escrow PDA. Stores hash, expiry, sats wanted and the maker's Bitcoin key.</span></li>
+            <li><i style="background:var(--amber)"></i><span class="m">claim</span><span><b>Anyone with the secret.</b> Checks sha256(preimage) and the clock, pays the tokens out, stores the preimage on chain.</span></li>
+            <li><i style="background:var(--mist)"></i><span class="m">refund</span><span><b>Maker, after expiry.</b> Returns the tokens and closes the vault. Nothing else exists.</span></li>
+          </ul>
+          <div class="ca" style="margin-top:18px"><span>Token</span> <b>$ATOMICRUNE</b> · <code id="camint">9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE</code> <button class="copy" type="button" data-copy="9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE" aria-label="Copy contract address">copy</button></div>
+        </div>
+        <div style="margin-top:30px;display:flex;gap:12px;flex-wrap:wrap"><a class="pill" href="/app">Open the app</a><a class="pill ghost" href="https://solscan.io/account/5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U?cluster=devnet" target="_blank" rel="noopener">Program on Solscan</a></div>
+      </div>
+      <div class="facts">
+        <div><span class="k">Program</span><span class="v"><code>5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U</code> on devnet. Mainnet address published when the program is final.</span></div>
+        <div><span class="k">Bitcoin side</span><span class="v">Taproot script path. Claim leaf <code>OP_SHA256 h OP_EQUALVERIFY key OP_CHECKSIG</code>, refund leaf <code>n OP_CSV OP_DROP key OP_CHECKSIG</code>. Internal key is an unspendable NUMS point.</span></div>
+        <div><span class="k">Solana side</span><span class="v">Escrow PDA per offer, vault token account owned by it. Preimage is stored on chain at claim, so watchers can read it.</span></div>
+        <div><span class="k">Limits</span><span class="v">Expiry between <b>30 min and 14 days</b>. Any SPL token, so any bridged Rune.</span></div>
+        <div><span class="k">Wallets</span><span class="v">Phantom for Solana, Unisat for Bitcoin. Secrets are generated in your browser and never sent anywhere.</span></div>
+        <div><span class="k">Fees</span><span class="v"><b>None</b> from the protocol. You pay the two chains' own transaction fees.</span></div>
+        <div><span class="k">Source</span><span class="v">Program, HTLC builder, app and tests in the repository. Build is reproducible with the Solana toolchain.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="answers">
+  <div class="wrap">
+    <div class="head"><div><p class="eyebrow">Straight answers</p><h2>What this is, and what it is not.</h2></div></div>
+    <div class="qa">
+      <div><h3>Why not use the bridge?</h3><p>A bridge holds your coins while you wait and asks you to trust whoever holds the keys. A hashlock holds nothing: the script pays only the person who knows the secret, and only the maker knows it until they spend. There is no moment where a third party could run away.</p></div>
+      <div><h3>Can the maker take my BTC and keep the Runes?</h3><p>No. To take the BTC the maker must reveal the secret on Bitcoin, in public. That same secret opens the Solana escrow for you. If they never reveal it, the N-block clock gives your BTC back.</p></div>
+      <div><h3>Can the taker take the Runes without paying?</h3><p>No. The Runes only open with the secret, and the secret only appears when the maker spends the BTC you locked. If you never lock BTC, the expiry returns the Runes to the maker.</p></div>
+      <div><h3>What if I close the tab?</h3><p>The maker's secret lives in that browser's storage, so keep the tab or export it. Everything else is on chain: anyone can read the preimage from the Bitcoin witness and finish the Solana claim later, as long as the expiry has not passed.</p></div>
+      <div><h3>Which Runes?</h3><p>Any SPL token on Solana, so any Rune bridged by Etchy or anyone else. The protocol does not care what the token is; it moves what the maker locked.</p></div>
+      <div><h3>What does the token do?</h3><p>A key, not a promise. Holding it opens the relay API (watchers that finish claims for you) and priority listing in the app. Swapping needs no token at all. The mint is published here when it exists.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="band" id="band">
+      <div id="bandcoins" aria-hidden="true"></div>
+      <div><h2>Lock. Fund. Reveal. Claim.</h2><p>Offers live on the program. Bitcoin keeps the secret honest. Open the app and swap without asking anyone.</p></div>
+      <a class="pill" href="/app">Open the app</a>
+    </div>
+    <div class="mark" aria-hidden="true">ATOMICRUNE</div>
+    <div class="foot">
+      <div class="ca"><span>Token</span> 9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE</div>
+      <div class="ca"><span>Program</span> 5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U (devnet)</div>
+      <ul><li><a href="https://x.com/TryAtomicRune" target="_blank" rel="noopener">X</a></li></ul>
+      <p class="legal">AtomicRune Swap is open-source software with no operator, no admin keys and no fees. You interact directly with the Bitcoin and Solana networks and are responsible for your keys, your timelocks and your fees. Nothing here is financial advice.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="vendor/three.min.js"></script>
+<script src="coins.js"></script>
+<script>
+(function(){
+  /* ---------- glass tokens over the hero ---------- */
+  const hero=document.getElementById('top'),host=document.getElementById('coins');
+  if(window.createCoins){
+    window.flintCoins=createCoins(host,{
+      backgroundColor:'#F2F1EE',colors:['#F58A0E','#FFFFFF'],pattern:'stream',count:7,size:.25,spacing:.95,thickness:.34,bevel:.3,rim:.34,recess:.7,
+      reeds:0,reedDepth:0,centerX:.7,centerY:-.02,tilt:22,speed:.6,spin:.3,rock:55,sway:1.2,depth:1.1,density:1.5,frost:.2,dispersion:.9,glow:.5,lightAngle:-20,parallax:.5
+    },hero);
+  }
+
+  const band=document.getElementById('band'),bhost=document.getElementById('bandcoins');
+  if(window.createCoins&&bhost){
+    window.flintBandCoins=createCoins(bhost,{
+      backgroundColor:'#0B0A09',colors:['#B84A08','#FFB347'],pattern:'ring',count:8,size:.2,spacing:1.3,thickness:.34,bevel:.3,rim:.34,recess:.7,
+      reeds:0,reedDepth:0,dispersion:.8,centerX:.55,centerY:0,tilt:24,speed:.5,spin:.25,rock:40,twist:.5,ripple:.25,depth:1.2,density:.7,frost:.25,glow:1.2,lightAngle:-30,parallax:.4
+    },band);
+  }
+
+  /* ---------- strike field inside the run card ---------- */
+  const c=document.getElementById('field'),ctx=c.getContext('2d');
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W=0,H=0,dpr=1,ticks=[],best=0,bestX=0,bestT=0,mx=-1,last=0;
+  function size(){dpr=Math.min(devicePixelRatio||1,2);const r=c.getBoundingClientRect();W=r.width;H=r.height;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+  size();addEventListener('resize',size);
+  c.parentElement.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();mx=e.clientX-r.left});
+  c.parentElement.addEventListener('pointerleave',()=>{mx=-1});
+  const TARGET=0.86;
+  function spawn(n){for(let i=0;i<n;i++){let x=Math.random()*W;if(mx>=0&&Math.random()<0.55){x=mx+(Math.random()-0.5)*220}const u=Math.random();let h=-Math.log(1-u)*0.07;if(h>TARGET)h=TARGET*0.985;ticks.push({x,h,a:1,w:Math.random()<0.08?1.6:1});if(h>best){best=h;bestX=x;bestT=performance.now()}}}
+  function col(h,a){const t=Math.min(h/TARGET,1);let r,g,b;if(t<0.35){const k=t/0.35;r=122+(255-122)*k;g=42+(77-42)*k;b=12+(20-12)*k}else if(t<0.8){const k=(t-0.35)/0.45;r=255;g=77+(174-77)*k;b=20+(66-20)*k}else{const k=(t-0.8)/0.2;r=255;g=174+(241-174)*k;b=66+(208-66)*k}return `rgba(${r|0},${g|0},${b|0},${a})`}
+  function frame(now){const dt=Math.min((now-last)||16,50);last=now;ctx.clearRect(0,0,W,H);
+    const g=ctx.createLinearGradient(0,H,0,H*0.45);g.addColorStop(0,'rgba(255,77,20,.12)');g.addColorStop(1,'rgba(255,77,20,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    const ty=H*(1-TARGET);ctx.setLineDash([3,7]);ctx.strokeStyle='rgba(255,174,66,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,ty+.5);ctx.lineTo(W,ty+.5);ctx.stroke();ctx.setLineDash([]);
+    if(!reduce)spawn(Math.round(W/40)+(mx>=0?16:0));
+    const alive=[];for(const t of ticks){t.a-=dt/(t.w>1?2200:1300);if(t.a<=0)continue;const hh=t.h*H;ctx.strokeStyle=col(t.h,t.a*(0.3+0.7*Math.min(t.h/TARGET*2,1)));ctx.lineWidth=t.w;ctx.beginPath();ctx.moveTo(t.x,H);ctx.lineTo(t.x,H-hh);ctx.stroke();alive.push(t)}ticks=alive;
+    if(best>0){const by=H-best*H,age=(now-bestT)/1000;ctx.strokeStyle='rgba(255,241,208,.9)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(bestX-10,by+.5);ctx.lineTo(bestX+10,by+.5);ctx.stroke();ctx.fillStyle='rgba(255,241,208,'+(Math.max(0.35,1-age*0.03))+')';ctx.font='500 10px "Spline Sans Mono",monospace';const pct=(best/TARGET*100).toFixed(1)+'% of target';const tx=Math.min(Math.max(bestX+14,8),W-110);ctx.fillText('best try · '+pct,tx,by-5);if(Math.random()<0.004)best*=0.97}
+    if(!reduce)requestAnimationFrame(frame)}
+  if(reduce){spawn(900);ticks.forEach(t=>t.a=.85);frame(16)}else requestAnimationFrame(frame);
+
+  /* ---------- timelock calculator ---------- */
+  const $=id=>document.getElementById(id);
+  const vol=$('vol'),hp=$('hp'),hr=$('hr'),px=$('px');
+  function calc(){
+    const expiryH=+vol.value, csv=+hp.value, conf=+hr.value, fee=+px.value;
+    const refundH=csv/6, waitH=conf/6;                       // 10 min per block
+    const makerWin=refundH-waitH;                             // time the maker has to claim BTC after it is safely funded
+    const takerWin=expiryH-refundH;                           // time the taker has after the secret could appear before Runes expire
+    const claimCost=Math.round(fee*150), refundCost=Math.round(fee*140);
+    const safe=makerWin>=1&&takerWin>=1&&refundH<expiryH;
+    $('volO').textContent=expiryH+' h';$('hpO').textContent=csv+' blocks';$('hrO').textContent=conf;$('pxO').textContent=fee+' sat/vB';
+    $('oPh').innerHTML=refundH.toFixed(1)+'<small>h</small>';$('oP').innerHTML=makerWin.toFixed(1)+'<small>h</small>';$('oWait').innerHTML=takerWin.toFixed(1)+'<small>h</small>';
+    $('oCost').innerHTML='~'+claimCost+'<small>sat</small>';$('oRew').innerHTML='~'+refundCost+'<small>sat</small>';
+    const e=$('oEdge');e.textContent=safe?'yes':'no';e.className='v '+(safe?'pos':'neg');
+    $('oBreak').textContent=safe?'BTC refund shorter than expiry, both windows at least 1 h':(refundH>=expiryH?'BTC refund must open before the Runes expire':'A window is under 1 hour: raise the expiry or lower the blocks');
+    // timeline
+    const w=640,h=220,l=40,r=12,t=22,b=30,iw=w-l-r;const span=Math.max(expiryH,refundH)*1.1;const X=hh=>l+iw*Math.min(hh,span)/span;
+    const lanes=[['BTC locked',0,'#0B0A09'],['maker can claim BTC',waitH,'#F0780A'],['taker can refund BTC',refundH,'#A39E97'],['Runes expire',expiryH,'#A39E97']];
+    let g='';lanes.forEach(([lab,hh,col],i)=>{const y=t+i*44;g+=`<line x1="${l}" x2="${l+iw}" y1="${y+20}" y2="${y+20}" stroke="#E9E7E3"/><rect x="${X(hh)-1}" y="${y+8}" width="2" height="24" fill="${col}"/><text x="${Math.min(X(hh)+8,w-150)}" y="${y+16}" font-family="Spline Sans Mono,monospace" font-size="10" fill="#6B665F">${lab} · ${hh.toFixed(1)} h</text>`;});
+    g+=`<rect x="${X(waitH)}" y="${t+44+8}" width="${Math.max(0,X(refundH)-X(waitH))}" height="24" fill="#F0780A" opacity=".18"/><rect x="${X(refundH)}" y="${t+88+8}" width="${Math.max(0,X(expiryH)-X(refundH))}" height="24" fill="#0B0A09" opacity=".08"/>`;
+    [0,0.25,0.5,0.75,1].forEach(f=>{g+=`<text x="${l+iw*f}" y="${h-8}" text-anchor="${f==0?'start':f==1?'end':'middle'}" font-family="Spline Sans Mono,monospace" font-size="10" fill="#A39E97">${(span*f).toFixed(0)}h</text>`;});
+    $('curve').innerHTML=g;
+    $('verdict').innerHTML=safe?`<b>Safe.</b> The taker can reclaim BTC after ${refundH.toFixed(1)} h; the maker has ${makerWin.toFixed(1)} h to claim it once funded, and the taker then has ${takerWin.toFixed(1)} h to claim the Runes before they expire.`:`<b>Not safe.</b> ${$('oBreak').textContent}.`;
+  }
+  [vol,hp,hr,px].forEach(i=>i.addEventListener('input',calc));calc();
+
+  /* ---------- live data: program feed published by the cron, Bitcoin facts ---------- */
+  document.querySelectorAll('.copy[data-copy]').forEach(b=>b.addEventListener('click',()=>{navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='copied';setTimeout(()=>b.textContent='copy',1500)})}));
+  const API=window.ATOMICRUNE_API||new URLSearchParams(location.search).get('api')||'';
+  const get=p=>fetch(API?API+p:p.replace('/api/','/feed/')+'.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status));
+  const nf=n=>Number(n).toLocaleString('en-US');const txt=(id,html)=>{const el=$(id);if(el)el.innerHTML=html};const sh=s=>String(s).slice(0,4)+'…'+String(s).slice(-4);
+  get('/api/network').then(n=>{if(n.height)txt('rBlock',nf(n.height));if(n.feeSatVb)txt('tFee',n.feeSatVb+' <small>sat/vB</small>');if(n.feeSatVb)px.value=Math.min(200,n.feeSatVb),calc();}).catch(()=>{});
+  get('/api/swaps').then(d=>{
+    const o=d.offers||[];const open=o.filter(x=>x.status==='open'),settled=o.filter(x=>x.status==='claimed'),refunded=o.filter(x=>x.status==='refunded');
+    txt('tOpen',open.length);txt('tSettled',settled.length);txt('cOpen',open.length);txt('cSettled',settled.length);txt('cRefunded',refunded.length);txt('cFunded',d.funded??'—');txt('cMedian',d.medianSettleMin!=null?d.medianSettleMin+'<small>min</small>':'—');
+    if(d.slot)txt('rSlot',nf(d.slot));if(d.network)txt('cChip','<i></i>'+d.network+' · live');
+    const ex=a=>`https://solscan.io/account/${a}${d.network==='devnet'?'?cluster=devnet':''}`;
+    txt('ledgerRows',o.slice(0,10).map(x=>`<tr><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">${sh(x.escrow)}</a></td><td class="m">${x.createdAt.slice(0,10)}</td><td class="m">${sh(x.mint)}</td><td class="m">${nf(x.amount)}</td><td class="m">${nf(x.wantSats)} sat</td><td class="m">${x.htlc?sh(x.htlc):'—'}</td><td><span class="tag ${x.status==='claimed'?'paid':x.status==='open'?'on':'no'}">${x.status==='claimed'?'settled':x.status}</span></td><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">sol</a>${x.preimage?' · secret public':''}</td></tr>`).join('')||'<tr><td colspan="8" style="color:var(--ash)">No offers yet.</td></tr>');
+    txt('ledgerFoot',`<span>Offers <b>${o.length}</b></span><span>Settled <b>${settled.length}</b></span><span>Refunded <b>${refunded.length}</b></span><span>Sats swapped <b>${nf(settled.reduce((a,x)=>a+Number(x.wantSats),0))}</b></span>`);
+  }).catch(()=>{txt('ledgerRows','<tr><td colspan="8" style="color:var(--ash)">Feed not published yet.</td></tr>')});
+})();
+</script>
+</body>
+</html>

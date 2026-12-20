@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AtomicRune Swap</title>
+<meta name="description" content="Atomic swaps between Bitcoin and tokens on Solana. Hash-locked on both chains, no bridge, no custodian.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/png" sizes="64x64" href="/brand/mark-coin-64.png">
+<style>
+@font-face{font-family:Manrope;font-weight:200 800;font-display:swap;src:url(/fonts/manrope-var.woff2) format("woff2")}
+@font-face{font-family:"Spline Sans Mono";font-weight:300 700;font-display:swap;src:url(/fonts/spline-sans-mono-var.woff2) format("woff2")}
+:root{--paper:#F2F1EE;--fog:#F8F7F5;--mist:#E9E7E3;--hair:#DAD7D1;--ash:#A39E97;--smoke:#6B665F;--char:#2A2724;--rim:#151311;--ink:#0B0A09;--ember:#F0780A;--deep:#F0780A;--paid:#15803D;--sans:Manrope,"Helvetica Neue",Arial,sans-serif;--mono:"Spline Sans Mono",ui-monospace,Menlo,monospace;--gut:clamp(20px,4.5vw,76px);--max:1320px}
+*{box-sizing:border-box}html{background:var(--paper)}body{margin:0;background:var(--paper);color:var(--char);font-family:var(--sans);font-size:16px;line-height:1.5;font-feature-settings:"ss01","cv01";-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
+.nav{display:flex;align-items:center;gap:28px;height:76px}.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:17px;letter-spacing:.08em;color:var(--ink)}.brand svg{width:26px;height:26px}
+.nav ul{display:flex;gap:24px;list-style:none;margin:0 0 0 auto;padding:0;font-size:14.5px}.nav .wallets{display:flex;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:11px 18px;border-radius:999px;font-weight:500;font-size:14px;background:var(--ink);color:#fff;border:0;cursor:pointer;font-family:inherit}.pill.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair)}
+h1{font-size:clamp(32px,4.4vw,56px);font-weight:600;line-height:1.02;letter-spacing:-.04em;color:var(--ink);margin:40px 0 12px;max-width:16ch}h1 em{font-style:normal;color:var(--ember)}
+.lede{font-size:17px;color:var(--smoke);max-width:60ch;margin:0 0 28px}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--smoke)}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start;margin-bottom:60px}
+.panel{border:1px solid var(--hair);border-radius:14px;background:#fff;padding:24px}.panel h3{margin:0 0 14px;font-size:18px;font-weight:600;color:var(--ink)}
+label{display:block;font-size:13px;color:var(--smoke);margin:12px 0 6px}input{width:100%;padding:11px 12px;border:1px solid var(--hair);border-radius:8px;font:inherit;font-family:var(--mono);font-size:13px;background:var(--fog);color:var(--ink)}input:focus{outline:2px solid var(--ember);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hint{font-size:12.5px;color:var(--ash);margin-top:6px}
+.stats{display:flex;gap:22px;flex-wrap:wrap;font-size:13.5px;color:var(--smoke);margin:0 0 12px}.stats b{color:var(--ink);font-weight:500}
+.table{border:1px solid var(--hair);border-radius:14px;overflow:hidden;background:#fff}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:900px}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke);font-weight:500;text-align:left;padding:12px 14px;border-bottom:1px solid var(--hair);background:var(--fog)}
+td{padding:12px 14px;border-bottom:1px solid var(--hair);vertical-align:middle}tr:last-child td{border-bottom:0}td.m{font-family:var(--mono);font-size:12.5px}td a{border-bottom:1px solid var(--hair)}td .empty{color:var(--ash)}
+td button{padding:7px 12px;border-radius:999px;border:0;background:var(--ink);color:#fff;font:inherit;font-size:12.5px;cursor:pointer;margin-right:6px}td button:disabled{opacity:.5}
+.tag{display:inline-block;padding:3px 8px;border-radius:3px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase}.tag.open{background:var(--mist);color:var(--smoke)}.tag.on{background:rgba(240,120,10,.12);color:var(--deep)}.tag.done{background:rgba(21,128,61,.12);color:var(--paid)}.tag.no{background:var(--mist);color:var(--ash)}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin:0 0 60px;border-top:1px solid var(--hair);padding-top:22px}.steps div{font-size:14px;color:var(--smoke)}.steps b{display:block;color:var(--ink);font-weight:600;margin-bottom:6px}.steps i{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--deep);margin-bottom:8px;font-style:normal}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;max-width:90vw;z-index:50}.toast.bad{background:#B3261E}
+footer{padding:30px 0 40px;font-size:13px;color:var(--ash);border-top:1px solid var(--hair)}
+@media(max-width:960px){.grid{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.nav ul{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav">
+    <a class="brand" href="/"><img src="/brand/mark-coin-256.png" alt="" width="30" height="30">ATOMICRUNE</a>
+    <ul><li><a href="/">Protocol</a></li><li><a href="#offers">Offers</a></li><li><a href="#how">How it works</a></li></ul>
+    <div class="wallets"><button class="pill ghost" id="btcBtn">Bitcoin wallet</button><button class="pill" id="solBtn">Phantom</button></div>
+  </nav>
+
+  <p class="eyebrow" style="margin-top:40px">Atomic swap · Bitcoin ⇄ Solana</p>
+  <h1>Lock, accept, claim. <em>One preimage settles both chains.</em></h1>
+  <p class="lede">Maker locks tokens in a hash-locked escrow PDA on Solana. Taker accepts and funds the matching Taproot HTLC on Bitcoin. Claiming the BTC publishes the preimage; the taker uses it to claim the tokens. CSV and expiry timelocks refund anything that stalls.</p>
+
+  <div class="grid">
+    <form class="panel" id="offerForm">
+      <h3>Lock an offer (you sell tokens for BTC)</h3>
+      <label for="fMint">Token mint on Solana</label><input id="fMint" required placeholder="mint address">
+      <div class="row"><div><label for="fAmount">Amount of tokens</label><input id="fAmount" required type="number" step="any" min="0" placeholder="1000"></div><div><label for="fSats">Sats you want</label><input id="fSats" required type="number" min="1000" placeholder="150000"></div></div>
+      <div class="row"><div><label for="fHours">Your lock expires in (hours)</label><input id="fHours" type="number" min="1" max="336" value="24"></div><div><label for="fCsv">Taker's BTC refund after (blocks)</label><input id="fCsv" type="number" min="6" max="1000" value="36"></div></div>
+      <p class="hint">Keep the BTC refund (blocks × 10 min) shorter than your expiry, so you always have time to claim before the taker can take the BTC back. The secret is generated here and never leaves this browser.</p>
+      <button class="pill" type="submit" style="margin-top:16px">Lock tokens behind a hash</button>
+    </form>
+    <div>
+      <div class="stats" id="stats"></div>
+      <div class="table" id="offers-wrap"><div class="scroll"><table id="offersTable"><thead><tr><th>Escrow</th><th>Mint</th><th>Amount</th><th>Wants</th><th>HTLC address</th><th>Expires (UTC)</th><th>State</th><th></th></tr></thead><tbody id="offers"></tbody></table></div></div>
+      <p class="hint" style="margin-top:10px">Offers are escrow accounts on the program. A taker first accepts (that puts their Bitcoin key on chain), which fixes the HTLC address for both sides; then they lock the BTC there.</p>
+    </div>
+  </div>
+
+  <p class="eyebrow" id="how">How a swap settles</p>
+  <div class="steps">
+    <div><i>1 · Lock</i><b>Maker locks tokens</b>The program holds them behind sha256(secret) until an expiry the maker chooses.</div>
+    <div><i>2 · Accept + fund</i><b>Taker locks BTC</b>The taker accepts on Solana (their Bitcoin key goes on chain), then pays a Taproot script that pays the maker with the secret, or the taker back after N blocks.</div>
+    <div><i>3 · Reveal</i><b>Maker claims BTC</b>Spending the script publishes the secret in the Bitcoin witness.</div>
+    <div><i>4 · Claim</i><b>Taker claims tokens</b>The app reads the secret from Bitcoin and sends it to the program.</div>
+    <div><i>5 · Timeout</i><b>Nothing happened?</b>Expiry returns the tokens; N blocks return the BTC. No one can keep both.</div>
+  </div>
+
+  <footer>AtomicRune Swap is a protocol, not a service: no admin, no fees, no upgrade authority. Program <span class="m" id="pid"></span>. Verify the source in the repository linked from the protocol page.</footer>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>window.ATOMICRUNE_SWAP={network:'devnet',rpc:'https://api.devnet.solana.com'};</script>
+<script src="/app/swap.js"></script>
+</body>
+</html>

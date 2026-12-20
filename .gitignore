@@ -1,0 +1,5 @@
+.DS_Store
+node_modules
+.env*
+swap/target
+!swap/target/deploy/atomicrune_swap-keypair.json
