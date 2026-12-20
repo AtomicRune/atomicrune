@@ -13,7 +13,7 @@ maker (has Runes, wants BTC)                      taker (has BTC, wants Runes)
 
 ## Layout
 
-- `programs/atomicrune_swap/` the Solana program (Rust, anchor-lang). Four instructions: `lock`, `accept`, `claim`, `refund`. The escrow account is the order. Preimage is stored on chain at claim.
+- `programs/atomicrune_swap/` the Solana program (Rust, anchor-lang). Three instructions: `lock`, `claim`, `refund`. The escrow account is the order. Preimage is stored on chain at claim.
 - `client/solana-swap.js` instruction builders and account decoder (Anchor-compatible discriminators, no IDL needed).
 - `client/btc-htlc.js` the Taproot HTLC: claim leaf `OP_SHA256 <h> OP_EQUALVERIFY <maker> OP_CHECKSIG`, refund leaf `<n> OP_CSV OP_DROP <taker> OP_CHECKSIG`, NUMS internal key; claim/refund PSBT builders; preimage extraction from a witness.
 - `app/main.js` the browser app (Phantom + Unisat), bundled with esbuild to `../app/swap.js`; the page is `../app/index.html`, served at www.atomicrune.com/app.
@@ -30,7 +30,7 @@ npm run test:devnet      # full flow on devnet (needs a funded deployer keypair)
 npx esbuild app/main.js --bundle --format=iife --platform=browser --minify --inject:./app/shim.js --alias:node:crypto=./app/crypto-shim.js --outfile=../app/swap.js
 ```
 
-Devnet program: `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U`. For mainnet: deploy with the same keypair (or a fresh one), then `solana program set-upgrade-authority <id> --final` so the program can never change, and point `app/index.html`'s `ATOMICRUNE_SWAP` config at mainnet.
+Program ID on mainnet and devnet: `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U`. The mainnet deployment has its upgrade authority burned (`solana program set-upgrade-authority --final`), so the code can never change. `app/index.html` points `ATOMICRUNE_SWAP` at mainnet; set `network:'devnet'` to test.
 
 ## Safety rules the app enforces
 

@@ -279,7 +279,7 @@ footer{padding:0 0 40px}
     <canvas id="field"></canvas>
     <div class="in">
       <div class="top">
-        <span class="chip live" id="cChip"><i></i>Devnet · live</span>
+        <span class="chip live" id="cChip"><i></i>Mainnet · live</span>
         <h3 id="cTitle">Swaps in flight: every offer is an escrow account on the program, every BTC lock a Taproot script</h3>
         <div class="right"><span class="chip" id="cMode">read straight from the chains</span></div>
       </div>
@@ -292,7 +292,7 @@ footer{padding:0 0 40px}
       </div>
       <div class="receipts">
         <span>Verify</span>
-        <a href="https://solscan.io/account/5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U?cluster=devnet" target="_blank" rel="noopener">Program on Solscan</a>
+        <a href="https://solscan.io/account/5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U" target="_blank" rel="noopener">Program on Solscan</a>
         <a href="/app">Open offers in the app</a>
         <a href="#loop">Read the protocol</a>
       </div>
@@ -383,10 +383,10 @@ footer{padding:0 0 40px}
           </ul>
           <div class="ca" style="margin-top:18px"><span>Token</span> <b>$ATOMICRUNE</b> · <code id="camint">9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE</code> <button class="copy" type="button" data-copy="9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE" aria-label="Copy contract address">copy</button></div>
         </div>
-        <div style="margin-top:30px;display:flex;gap:12px;flex-wrap:wrap"><a class="pill" href="/app">Open the app</a><a class="pill ghost" href="https://solscan.io/account/5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U?cluster=devnet" target="_blank" rel="noopener">Program on Solscan</a></div>
+        <div style="margin-top:30px;display:flex;gap:12px;flex-wrap:wrap"><a class="pill" href="/app">Open the app</a><a class="pill ghost" href="https://solscan.io/account/5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U" target="_blank" rel="noopener">Program on Solscan</a></div>
       </div>
       <div class="facts">
-        <div><span class="k">Program</span><span class="v"><code>5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U</code> on devnet. Mainnet address published when the program is final.</span></div>
+        <div><span class="k">Program</span><span class="v"><code>5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U</code> on Solana mainnet, upgrade authority burned: the code can never change. Same ID on devnet for testing.</span></div>
         <div><span class="k">Bitcoin side</span><span class="v">Taproot script path. Claim leaf <code>OP_SHA256 h OP_EQUALVERIFY key OP_CHECKSIG</code>, refund leaf <code>n OP_CSV OP_DROP key OP_CHECKSIG</code>. Internal key is an unspendable NUMS point.</span></div>
         <div><span class="k">Solana side</span><span class="v">Escrow PDA per offer, vault token account owned by it. Preimage is stored on chain at claim, so watchers can read it.</span></div>
         <div><span class="k">Limits</span><span class="v">Expiry between <b>30 min and 14 days</b>. Any SPL token, so any bridged Rune.</span></div>
@@ -422,7 +422,7 @@ footer{padding:0 0 40px}
     <div class="mark" aria-hidden="true">ATOMICRUNE</div>
     <div class="foot">
       <div class="ca"><span>Token</span> 9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE</div>
-      <div class="ca"><span>Program</span> 5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U (devnet)</div>
+      <div class="ca"><span>Program</span> 5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U (mainnet, immutable)</div>
       <ul><li><a href="https://x.com/TryAtomicRune" target="_blank" rel="noopener">X</a></li><li><a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a></li></ul>
       <p class="legal">AtomicRune Swap is open-source software with no operator, no admin keys and no fees. You interact directly with the Bitcoin and Solana networks and are responsible for your keys, your timelocks and your fees. Nothing here is financial advice.</p>
     </div>
@@ -505,7 +505,7 @@ footer{padding:0 0 40px}
   get('/api/swaps').then(d=>{
     const o=d.offers||[];const open=o.filter(x=>x.status==='open'),settled=o.filter(x=>x.status==='claimed'),refunded=o.filter(x=>x.status==='refunded');
     txt('tOpen',open.length);txt('tSettled',settled.length);txt('cOpen',open.length);txt('cSettled',settled.length);txt('cRefunded',refunded.length);txt('cFunded',d.funded??'—');txt('cMedian',d.medianSettleMin!=null?d.medianSettleMin+'<small>min</small>':'—');
-    if(d.slot)txt('rSlot',nf(d.slot));if(d.network)txt('cChip','<i></i>'+d.network+' · live');
+    if(d.slot)txt('rSlot',nf(d.slot));if(d.network==='devnet')txt('cChip','<i></i>Mainnet program · devnet test ledger');
     const ex=a=>`https://solscan.io/account/${a}${d.network==='devnet'?'?cluster=devnet':''}`;
     txt('ledgerRows',o.slice(0,10).map(x=>`<tr><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">${sh(x.escrow)}</a></td><td class="m">${x.createdAt.slice(0,10)}</td><td class="m">${sh(x.mint)}</td><td class="m">${nf(x.amount)}</td><td class="m">${nf(x.wantSats)} sat</td><td class="m">${x.htlc?sh(x.htlc):'—'}</td><td><span class="tag ${x.status==='claimed'?'paid':x.status==='open'?'on':'no'}">${x.status==='claimed'?'settled':x.status}</span></td><td class="m"><a href="${ex(x.escrow)}" target="_blank" rel="noopener">sol</a>${x.preimage?' · secret public':''}</td></tr>`).join('')||'<tr><td colspan="8" style="color:var(--ash)">No offers yet.</td></tr>');
     txt('ledgerFoot',`<span>Offers <b>${o.length}</b></span><span>Settled <b>${settled.length}</b></span><span>Refunded <b>${refunded.length}</b></span><span>Sats swapped <b>${nf(settled.reduce((a,x)=>a+Number(x.wantSats),0))}</b></span>`);

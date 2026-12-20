@@ -26,7 +26,7 @@ The taker's Bitcoin refund must open before the maker's Solana expiry, with marg
 
 ## Program
 
-Devnet: `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U`. The mainnet address will be published here and on the site when the program is deployed with its upgrade authority burned.
+Mainnet and devnet, same ID: `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U`. The mainnet deployment is immutable: its upgrade authority is burned, so the code can never change. Deploy signature `5FFgksbnsTcnpV4JXdUmxuVJAhHVUfvAYZyL8TkjzxNhLhFAn1KzVFL8iRoVbJ3Wtwyz1CVQZ8dqW6bbL2SfQRrr`.
 
 Token: `$ATOMICRUNE`, mint `9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE`. The token opens the relay API and priority listing in the app. The protocol does not need it to swap.
 
