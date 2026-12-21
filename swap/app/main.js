@@ -5,7 +5,7 @@ import { Connection, PublicKey, Transaction } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction, getMint } from '@solana/spl-token';
 import * as bitcoin from 'bitcoinjs-lib';
 import * as ecc from '@bitcoinerlab/secp256k1';
-import { lockIx, acceptIx, claimIx, refundIx, listEscrows, PROGRAM_ID, sha256hex } from '../client/solana-swap.js';
+import { lockIx, acceptIx, claimIx, refundIx, listEscrows, decodeEscrow, PROGRAM_ID, sha256hex } from '../client/solana-swap.js';
 import { makeHtlc, preimageFromClaimTx } from '../client/btc-htlc.js';
 
 bitcoin.initEccLib(ecc);
@@ -41,10 +41,23 @@ async function sendSolTx(ixs) {
 
 // ---------- offers ----------
 async function refresh() {
-  try { state.offers = (await listEscrows(conn)).sort((a, b) => Number(b.createdAt - a.createdAt)); } catch (e) { toast('RPC: ' + e.message, true); }
+  try { state.offers = (await listOffers()).sort((a, b) => Number(b.createdAt - a.createdAt)); } catch (e) { toast('RPC: ' + e.message, true); }
   for (const o of state.offers) o.htlc = htlcFor(o);
   await Promise.all(state.offers.filter(o => o.statusText === 'accepted').slice(0, 20).map(async o => { o.btc = await htlcStatus(o.htlc.address).catch(() => null); }));
   render();
+}
+// Public RPCs do not serve getProgramAccounts to browsers, so discovery comes from the indexed feed (refreshed
+// every 15 min from chain) plus the escrows this browser created; every state is then read live, account by account.
+async function listOffers() {
+  try { return await listEscrows(conn); } catch {}
+  const feed = await fetch('/feed/swaps.json', { cache: 'no-store' }).then(r => r.json()).catch(() => ({ offers: [] }));
+  const addrs = [...new Set([...(feed.offers || []).map(o => o.escrow), ...Object.keys(state.secrets)])].map(a => new PublicKey(a));
+  const out = [];
+  for (let i = 0; i < addrs.length; i += 100) {
+    const infos = await conn.getMultipleAccountsInfo(addrs.slice(i, i + 100));
+    infos.forEach((a, j) => { if (a && a.owner.equals(PROGRAM_ID)) out.push({ address: addrs[i + j], ...decodeEscrow(a.data) }); });
+  }
+  return out;
 }
 function htlcFor(o) {
   // the HTLC is fully determined once a taker has accepted (their key is on chain); before that there is no address

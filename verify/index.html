@@ -38,7 +38,7 @@ button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:va
 <div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>, and the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
 </div>
 <script>
-const RPC='https://api.mainnet-beta.solana.com', PROGRAM='5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U';
+const RPC='https://solana-rpc.publicnode.com', PROGRAM='5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U';
 const $=id=>document.getElementById(id); const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
 const A='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58(b){let n=0n;for(const x of b)n=n*256n+BigInt(x);let s='';while(n>0n){s=A[Number(n%58n)]+s;n/=58n}for(const x of b){if(x!==0)break;s='1'+s}return s}

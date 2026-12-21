@@ -4,7 +4,7 @@ import { PublicKey, TransactionInstruction, SystemProgram, SYSVAR_RENT_PUBKEY } 
 import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { createHash } from 'node:crypto';
 
-export const PROGRAM_ID = new PublicKey(process.env.ATOMICRUNE_SWAP_PROGRAM || '5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U');
+export const PROGRAM_ID = new PublicKey((typeof process !== 'undefined' && process.env?.ATOMICRUNE_SWAP_PROGRAM) || '5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U');
 const disc = name => createHash('sha256').update(`global:${name}`).digest().subarray(0, 8);
 const u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
 const i64 = n => { const b = Buffer.alloc(8); b.writeBigInt64LE(BigInt(n)); return b; };
