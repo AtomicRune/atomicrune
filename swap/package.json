@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "node tests/swap.test.mjs",
-    "test:devnet": "node tests/swap.test.mjs --devnet"
+    "test:devnet": "node tests/swap.test.mjs --devnet",
+    "verify": "node scripts/verify.mjs",
+    "build:verify": "esbuild app/verify-entry.js --bundle --format=iife --platform=browser --minify --inject:./app/shim.js --alias:node:crypto=./app/crypto-shim.js --outfile=../verify/htlc.js"
   },
   "dependencies": {
     "@bitcoinerlab/secp256k1": "^2.0.0",

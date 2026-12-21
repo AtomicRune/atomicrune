@@ -1,7 +1,7 @@
 {
  "network": "mainnet",
  "program": "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U",
- "slot": 484000733,
+ "slot": 484360100,
  "offers": [
   {
    "escrow": "Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht",
@@ -16,10 +16,16 @@
    "expiry": 1797868139,
    "createdAt": "2026-12-20T15:48:59.000Z",
    "settledAt": "2026-12-20T16:14:45.000Z",
+   "settleMin": 26,
    "status": "claimed",
    "btcCsvBlocks": 36,
    "htlc": "bc1pheek7xae2g30dq3hnsyqmzcng0c94e4plp5q7psr3ccu66rhf98s6et6wt",
-   "fundedSats": 0,
+   "fundedSats": 5839,
+   "fees": {
+    "solLamports": 15000,
+    "btcFundSats": 699,
+    "btcSpendSats": 300
+   },
    "receipts": {
     "lock": "jWA7bfjbxYp7LhVhhvm5xC9gnf84UkkKQZdoowA8pKWgeUNtC9iLTvD27VnD1dfbDiTbFiACYMbDEwjzzRBPMLZ",
     "accept": "2dnJBnvLuzvKMfE4zgkUKsMMNjbhgCRvJKY7WQrVUeYZuNeesKWBQmxMBkTr1QK6edZSsfenXCcnitZAny6F3Nhz",
@@ -31,5 +37,5 @@
  ],
  "funded": 1,
  "medianSettleMin": 26,
- "at": "2026-12-21T00:26:46.998Z"
+ "at": "2026-12-21T22:03:03.991Z"
 }

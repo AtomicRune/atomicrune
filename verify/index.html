@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Verify a swap · AtomicRune</title>
-<meta name="description" content="Paste an escrow address and a secret. Your browser reads the escrow from Solana, hashes the secret and compares. No server.">
+<meta name="description" content="Paste an escrow address. Your browser reads the escrow from Solana, rebuilds the Bitcoin HTLC address, reads both chains and checks the secret. No server.">
 <link rel="icon" type="image/png" sizes="64x64" href="/brand/mark-coin-64.png">
 <style>
 @font-face{font-family:Manrope;src:url(/fonts/manrope-var.woff2) format("woff2");font-weight:200 800;font-display:swap}
@@ -24,19 +24,21 @@ button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:va
 .k span{color:var(--ash);text-transform:uppercase;letter-spacing:.1em;font-size:11.5px;padding-top:3px}
 .ok{display:inline-block;background:rgba(240,120,10,.14);border:1px solid rgba(240,120,10,.5);border-radius:8px;padding:2px 8px;color:var(--ink)}
 .bad{display:inline-block;background:#F3E3E0;border:1px solid #D9A39A;border-radius:8px;padding:2px 8px}
+.sec{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin:22px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
 .verdict{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 18px}.verdict.good{color:var(--amber)}
 .how{margin-top:40px;font-size:14.5px;line-height:1.6;color:#4A4640;border-top:1px solid var(--line);padding-top:24px}
 .how code{font-family:var(--mono);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 </style></head><body><div class="wrap">
-<div class="nav"><a class="b" href="/"><img src="/brand/mark-coin.svg" alt="">ATOMICRUNE</a><span class="r">verify · runs in your browser</span></div>
+<div class="nav"><a class="b" href="/"><img src="/brand/mark-coin.svg" alt="">ATOMICRUNE</a><span class="r">verify · both chains · runs in your browser</span></div>
 <h1>Verify a swap <em>yourself.</em></h1>
-<p class="lede">Paste an escrow address. Your browser reads the account straight from Solana and shows the hash, the state and, once claimed, the secret that opened it. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
+<p class="lede">Paste an escrow address. Your browser reads the account straight from Solana, rebuilds the Bitcoin HTLC address from the four values stored in it, reads that address on Bitcoin and shows the hash, the state and, once claimed, the secret on both chains. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
 <div class="row"><label for="esc">Escrow address (Solana)</label><input id="esc" placeholder="Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht" spellcheck="false"></div>
 <div class="row"><label for="sec">Secret to test (32 bytes, hex) · optional</label><input id="sec" placeholder="paste the preimage from a Bitcoin claim witness, or leave empty" spellcheck="false"></div>
 <button id="go">Read the escrow</button>
 <div class="card" id="out"></div>
-<div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>, and the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
+<div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>; the Bitcoin address is rebuilt with <code>btc-htlc.js</code> (same Taproot tree as the app) and read from mempool.space; the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
 </div>
+<script src="/verify/htlc.js"></script>
 <script>
 const RPC='https://solana-rpc.publicnode.com', PROGRAM='5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U';
 const $=id=>document.getElementById(id); const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -75,8 +77,28 @@ async function run(){
       <span>created</span><b>${dt(e.createdAt)}</b>
       <span>expiry</span><b>${dt(e.expiry)}</b>
       <span>explorer</span><b><a href="https://solscan.io/account/${esc}" target="_blank" rel="noopener">solscan.io/account/${esc.slice(0,8)}…</a></b>
-    </div>`;
+    </div><div id="btc"></div>`;
+    await bitcoinSide(e);
   }catch(err){ out.innerHTML='<p class="verdict">'+err.message+'</p>'; }
+}
+async function bitcoinSide(e){
+  const b=$('btc'); const ZERO='0'.repeat(64);
+  if(e.takerBtcXonly===ZERO){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>— no taker yet, so no Bitcoin address exists for this swap</b></div>'; return; }
+  let addr; try{ addr=window.ATOMICRUNE_HTLC.address(e.hash,e.btcXonly,e.takerBtcXonly,e.csv); }catch(err){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>could not rebuild the address: '+err.message+'</b></div>'; return; }
+  let rows=`<span>htlc address</span><b><a href="https://mempool.space/address/${addr}" target="_blank" rel="noopener">${addr}</a></b><span>rebuilt from</span><b>sha256 hash · maker key · taker key · ${e.csv} blocks · NUMS internal key</b>`;
+  b.innerHTML='<div class="sec">Bitcoin side · rebuilt in your browser</div><div class="k">'+rows+'<span>mempool</span><b>reading…</b></div>';
+  let txs=[]; try{ txs=await fetch('https://mempool.space/api/address/'+addr+'/txs').then(r=>r.json()); }catch{}
+  if(!Array.isArray(txs)) txs=[];
+  let fund=null,spend=null;
+  for(const t of txs){ const o=t.vout.find(o=>o.scriptpubkey_address===addr); if(o&&!fund) fund={txid:t.txid,sats:o.value,ok:t.status.confirmed,h:t.status.block_height};
+    const i=t.vin.find(i=>i.prevout?.scriptpubkey_address===addr); if(i) spend={txid:t.txid,w:i.witness||[],ok:t.status.confirmed,h:t.status.block_height}; }
+  const tx=x=>`<a href="https://mempool.space/tx/${x.txid}" target="_blank" rel="noopener">${x.txid.slice(0,16)}…</a> · ${x.ok?'block '+x.h:'unconfirmed'}`;
+  rows+=`<span>funded</span><b>${fund?fund.sats+' sats · '+tx(fund):'— nothing received at this address yet'}</b>`;
+  if(spend){ const claim=spend.w.length===4, secret=claim?window.ATOMICRUNE_HTLC.preimageFromWitness(spend.w):null;
+    rows+=`<span>${claim?'claimed':'refunded'}</span><b>${tx(spend)} · witness: ${spend.w.length} items (${claim?'sig · secret · claim leaf · control block':'sig · refund leaf · control block'})</b>`;
+    if(secret){ const hh=await sha256(secret); const ok=hh===e.hash; rows+=`<span>secret on bitcoin</span><b class="${ok?'ok':'bad'}">${secret}</b><span>sha256 of it</span><b>${ok?'matches the escrow hash':'does NOT match the escrow hash'}${e.preimage!==ZERO?(e.preimage===secret?' · same secret as on Solana':' · DIFFERENT from the secret on Solana'):''}</b>`; } }
+  else rows+=`<span>spent</span><b>— not spent</b>`;
+  b.innerHTML='<div class="sec">Bitcoin side · rebuilt in your browser</div><div class="k">'+rows+'</div>';
 }
 $('go').onclick=run; document.addEventListener('keydown',e=>{if(e.key==='Enter')run()});
 const q=new URLSearchParams(location.search); if(q.get('escrow')){$('esc').value=q.get('escrow'); if(q.get('secret'))$('sec').value=q.get('secret'); run();}

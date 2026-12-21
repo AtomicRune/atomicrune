@@ -13,10 +13,12 @@ maker (has Runes, wants BTC)                      taker (has BTC, wants Runes)
 
 ## Layout
 
-- `programs/atomicrune_swap/` the Solana program (Rust, anchor-lang). Three instructions: `lock`, `claim`, `refund`. The escrow account is the order. Preimage is stored on chain at claim.
+- `programs/atomicrune_swap/` the Solana program (Rust, anchor-lang). Four instructions: `lock`, `accept`, `claim`, `refund`. The escrow account is the order. Preimage is stored on chain at claim.
 - `client/solana-swap.js` instruction builders and account decoder (Anchor-compatible discriminators, no IDL needed).
 - `client/btc-htlc.js` the Taproot HTLC: claim leaf `OP_SHA256 <h> OP_EQUALVERIFY <maker> OP_CHECKSIG`, refund leaf `<n> OP_CSV OP_DROP <taker> OP_CHECKSIG`, NUMS internal key; claim/refund PSBT builders; preimage extraction from a witness.
 - `app/main.js` the browser app (Phantom + Unisat), bundled with esbuild to `../app/swap.js`; the page is `../app/index.html`, served at www.atomicrune.com/app.
+- `scripts/index.mjs` the read-only indexer that writes `../feed/swaps.json` (GitHub Actions, every 15 min). `scripts/verify.mjs <escrow> [secret]` verifies one swap on both chains from the terminal (`npm run verify -- <escrow>`).
+- `app/verify-entry.js` the Bitcoin half of `../verify/index.html`, bundled to `../verify/htlc.js` (`npm run build:verify`).
 - `tests/swap.test.mjs` offline Bitcoin tests, and the devnet end-to-end (`--devnet`): lock, wrong preimage rejected, claim, refund guard, expiry guard, listing.
 
 ## Build and deploy

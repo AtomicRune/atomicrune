@@ -1,5 +1,6 @@
 // Mainnet indexer: reads every escrow of the program, finds the Solana receipts (lock/accept/claim/refund)
-// and the Bitcoin side (HTLC address, funding tx, claim or refund spend) and writes feed/swaps.json.
+// and the Bitcoin side (HTLC address, funding tx and sats, claim or refund spend), the fees paid on each chain and the
+// minutes from lock to settle, and writes feed/swaps.json.
 // Runs every 15 minutes from GitHub Actions. No keys, read-only.
 import { Connection, PublicKey } from '@solana/web3.js';
 import fs from 'node:fs';
@@ -25,6 +26,7 @@ for (const e of escrows.sort((a, b) => Number(b.createdAt - a.createdAt))) {
   if (decimalsOf[mint] == null) { const mi = await c.getAccountInfo(e.mint); decimalsOf[mint] = mi ? mi.data[44] : 0; }
   // Solana receipts: one signature per instruction, classified by the program log. Reuse what we already have.
   const receipts = { ...(old.receipts || {}) }; let fundedSats = old.fundedSats || 0, settledAt = old.settledAt || null;
+  const fees = { solLamports: 0, btcFundSats: 0, btcSpendSats: 0, ...(old.fees || {}) };
   const need = ['lock', e.statusText !== 'open' ? 'accept' : null, e.statusText === 'claimed' ? 'solClaim' : null, e.statusText === 'refunded' ? 'refund' : null].filter(x => x && !receipts[x]);
   if (need.length) {
     const sigs = await c.getSignaturesForAddress(e.address, { limit: 25 });
@@ -33,7 +35,7 @@ for (const e of escrows.sort((a, b) => Number(b.createdAt - a.createdAt))) {
       const t = await c.getTransaction(s.signature, { maxSupportedTransactionVersion: 0 });
       const log = (t?.meta?.logMessages || []).find(l => l.startsWith('Program log: Instruction: '));
       const kind = { Lock: 'lock', Accept: 'accept', Claim: 'solClaim', Refund: 'refund' }[log?.split(': ').pop()];
-      if (kind && !receipts[kind]) { receipts[kind] = s.signature; if (kind === 'solClaim' && t.blockTime) settledAt = new Date(t.blockTime * 1000).toISOString(); }
+      if (kind && !receipts[kind]) { receipts[kind] = s.signature; fees.solLamports += t?.meta?.fee || 0; if (kind === 'solClaim' && t.blockTime) settledAt = new Date(t.blockTime * 1000).toISOString(); }
       await sleep(200);
     }
   }
@@ -45,16 +47,22 @@ for (const e of escrows.sort((a, b) => Number(b.createdAt - a.createdAt))) {
     const txs = await api(`/address/${htlc}/txs`) || [];
     for (const t of txs) {
       const out = t.vout.find(o => o.scriptpubkey_address === htlc);
-      if (out && !receipts.btcFund) { receipts.btcFund = t.txid; fundedSats = out.value; }
+      if (out && !receipts.btcFund) { receipts.btcFund = t.txid; fundedSats = out.value; fees.btcFundSats = t.fee || 0; }
       const vin = t.vin.find(i => i.prevout?.scriptpubkey_address === htlc);
-      if (vin) { const k = vin.witness?.length === 4 ? 'btcClaim' : 'btcRefund'; receipts[k] = t.txid; }
+      if (vin) { const k = vin.witness?.length === 4 ? 'btcClaim' : 'btcRefund'; receipts[k] = t.txid; fees.btcSpendSats = t.fee || 0; }
     }
   }
+  // Older feeds recorded the receipts without the amounts: fill them in once from the transactions themselves.
+  if (receipts.btcFund && (!fundedSats || !fees.btcFundSats)) { const t = await api(`/tx/${receipts.btcFund}`); const out = t?.vout?.find(o => o.scriptpubkey_address === htlc); if (out) { fundedSats = out.value; fees.btcFundSats = t.fee || 0; } }
+  const spendId = receipts.btcClaim || receipts.btcRefund;
+  if (spendId && !fees.btcSpendSats) { const t = await api(`/tx/${spendId}`); if (t) fees.btcSpendSats = t.fee || 0; }
+  if (!fees.solLamports) for (const k of ['lock', 'accept', 'solClaim', 'refund']) if (receipts[k]) { const t = await c.getTransaction(receipts[k], { maxSupportedTransactionVersion: 0 }); fees.solLamports += t?.meta?.fee || 0; await sleep(200); }
+  const settleMin = settledAt ? Math.round((new Date(settledAt) - Number(e.createdAt) * 1000) / 60000) : null;
   offers.push({
     escrow: id, maker: e.maker.toBase58(), taker: e.taker.toBase58() === '11111111111111111111111111111111' ? null : e.taker.toBase58(),
     mint, decimals: decimalsOf[mint], amount: e.amount.toString(), wantSats: e.wantSats.toString(), hash: e.hash,
     preimage: e.preimage === ZERO ? null : e.preimage, expiry: Number(e.expiry), createdAt: new Date(Number(e.createdAt) * 1000).toISOString(),
-    settledAt, status: e.statusText, btcCsvBlocks: e.btcCsvBlocks, htlc, fundedSats, receipts,
+    settledAt, settleMin, status: e.statusText, btcCsvBlocks: e.btcCsvBlocks, htlc, fundedSats, fees, receipts,
   });
 }
 const settled = offers.filter(o => o.status === 'claimed' && o.settledAt);
