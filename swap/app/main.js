@@ -66,6 +66,10 @@ async function createOffer() {
   const amount = BigInt(Math.round(Number($('fAmount').value) * 10 ** info.decimals));
   const wantSats = BigInt(Math.round(Number($('fSats').value)));
   const hours = Number($('fHours').value || 24); const csv = Number($('fCsv').value || 36);
+  // Clock guard: the Bitcoin refund (csv blocks, ~10 min each) must run out well before the Solana expiry,
+  // otherwise a maker could claim the sats at the last minute and still refund the tokens. Keep 2x margin.
+  const btcHours = csv * 10 / 60;
+  if (btcHours * 2 > hours) return toast(`Clocks out of order: ${csv} blocks is ~${btcHours.toFixed(1)} h on Bitcoin, your expiry must be at least ${Math.ceil(btcHours * 2)} h`, true);
   const secret = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
   const hash = sha256hex(secret); const nonce = Date.now(); const expiry = Math.floor(Date.now() / 1000) + hours * 3600;
   const { ix, escrow } = lockIx({ maker: state.sol, mint, amount, hash, expiry, wantSats, btcXonly: state.btcXonly, btcCsvBlocks: csv, nonce });

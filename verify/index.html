@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify a swap · AtomicRune</title>
+<meta name="description" content="Paste an escrow address and a secret. Your browser reads the escrow from Solana, hashes the secret and compares. No server.">
+<link rel="icon" type="image/png" sizes="64x64" href="/brand/mark-coin-64.png">
+<style>
+@font-face{font-family:Manrope;src:url(/fonts/manrope-var.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Spline Sans Mono";src:url(/fonts/spline-sans-mono-var.woff2) format("woff2");font-weight:300 700;font-display:swap}
+:root{--paper:#F2F1EE;--ink:#0B0A09;--amber:#F0780A;--ash:#6B6660;--line:#DDD9D2;--mono:"Spline Sans Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}.m{font-family:var(--mono)}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 80px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}.nav a.b{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.1em;text-decoration:none;font-size:15px}.nav img{width:32px;height:32px}
+.nav .r{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
+h1{font-size:44px;line-height:1.05;letter-spacing:-.04em;margin:0 0 14px;font-weight:600}h1 em{font-style:normal;color:var(--amber)}
+.lede{font-size:18px;line-height:1.55;color:#4A4640;margin:0 0 32px;max-width:640px}
+label{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:0 0 8px}
+input{width:100%;font:15px var(--mono);padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none}input:focus{border-color:var(--amber)}
+.row{margin-bottom:20px}
+button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:var(--paper);border:0;border-radius:999px;padding:14px 24px;cursor:pointer}button:hover{background:#2E2B27}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 26px;margin-top:28px;display:none}
+.card.on{display:block}
+.k{display:grid;grid-template-columns:150px 1fr;gap:10px 16px;font-family:var(--mono);font-size:13.5px;line-height:1.7;word-break:break-all}
+.k span{color:var(--ash);text-transform:uppercase;letter-spacing:.1em;font-size:11.5px;padding-top:3px}
+.ok{display:inline-block;background:rgba(240,120,10,.14);border:1px solid rgba(240,120,10,.5);border-radius:8px;padding:2px 8px;color:var(--ink)}
+.bad{display:inline-block;background:#F3E3E0;border:1px solid #D9A39A;border-radius:8px;padding:2px 8px}
+.verdict{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 18px}.verdict.good{color:var(--amber)}
+.how{margin-top:40px;font-size:14.5px;line-height:1.6;color:#4A4640;border-top:1px solid var(--line);padding-top:24px}
+.how code{font-family:var(--mono);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+</style></head><body><div class="wrap">
+<div class="nav"><a class="b" href="/"><img src="/brand/mark-coin.svg" alt="">ATOMICRUNE</a><span class="r">verify · runs in your browser</span></div>
+<h1>Verify a swap <em>yourself.</em></h1>
+<p class="lede">Paste an escrow address. Your browser reads the account straight from Solana and shows the hash, the state and, once claimed, the secret that opened it. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
+<div class="row"><label for="esc">Escrow address (Solana)</label><input id="esc" placeholder="Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht" spellcheck="false"></div>
+<div class="row"><label for="sec">Secret to test (32 bytes, hex) · optional</label><input id="sec" placeholder="paste the preimage from a Bitcoin claim witness, or leave empty" spellcheck="false"></div>
+<button id="go">Read the escrow</button>
+<div class="card" id="out"></div>
+<div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>, and the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
+</div>
+<script>
+const RPC='https://api.mainnet-beta.solana.com', PROGRAM='5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U';
+const $=id=>document.getElementById(id); const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+const A='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(b){let n=0n;for(const x of b)n=n*256n+BigInt(x);let s='';while(n>0n){s=A[Number(n%58n)]+s;n/=58n}for(const x of b){if(x!==0)break;s='1'+s}return s}
+async function sha256(h){const d=await crypto.subtle.digest('SHA-256',Uint8Array.from(h.match(/../g).map(x=>parseInt(x,16))));return hex(new Uint8Array(d))}
+async function run(){
+  const esc=$('esc').value.trim(), sec=$('sec').value.trim().toLowerCase().replace(/^0x/,''); const out=$('out'); out.className='card on'; out.innerHTML='Reading…';
+  try{
+    const r=await fetch(RPC,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[esc,{encoding:'base64'}]})}).then(r=>r.json());
+    const v=r.result?.value; if(!v) throw new Error('No account at that address on mainnet.');
+    if(v.owner!==PROGRAM) throw new Error('That account is not owned by the AtomicRune program ('+v.owner+').');
+    const d=Uint8Array.from(atob(v.data[0]),c=>c.charCodeAt(0)); const dv=new DataView(d.buffer);
+    const pk=o=>b58(d.subarray(o,o+32)), h=o=>hex(d.subarray(o,o+32)), u64=o=>dv.getBigUint64(o,true), i64=o=>dv.getBigInt64(o,true);
+    const e={maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),hash:h(144),preimage:h(176),expiry:Number(i64(208)),createdAt:Number(i64(216)),wantSats:u64(224),btcXonly:h(232),csv:dv.getUint16(264,true),status:d[274],takerBtcXonly:h(276)};
+    const st=['open','claimed','refunded','accepted'][e.status]||'unknown'; const ZERO='0'.repeat(64);
+    let verdict='', rows='';
+    if(sec){ if(!/^[0-9a-f]{64}$/.test(sec)) throw new Error('A secret is 32 bytes: 64 hex characters.');
+      const hh=await sha256(sec); const ok=hh===e.hash;
+      verdict=`<p class="verdict ${ok?'good':''}">${ok?'✓ sha256(secret) matches the escrow hash. This secret opens this escrow.':'✗ sha256(secret) does not match this escrow.'}</p>`;
+      rows+=`<span>sha256(secret)</span><b class="${ok?'ok':'bad'}">${hh}</b>`; }
+    else if(e.preimage!==ZERO){ const hh=await sha256(e.preimage); verdict=`<p class="verdict good">✓ Claimed. The secret below is stored on chain and hashes to the escrow hash: ${hh===e.hash?'match':'MISMATCH'}.</p>`; }
+    else verdict=`<p class="verdict">Escrow is ${st}. No secret revealed yet.</p>`;
+    const dt=t=>t?new Date(t*1000).toISOString().replace('T',' ').slice(0,16)+' UTC':'—';
+    out.innerHTML=verdict+`<div class="k">
+      <span>state</span><b class="ok">${st}</b>
+      <span>escrow hash</span><b>${e.hash}</b>
+      <span>secret on chain</span><b>${e.preimage===ZERO?'— (not claimed yet)':e.preimage}</b>
+      <span>amount</span><b>${e.amount.toString()} base units of ${e.mint}</b>
+      <span>wants</span><b>${e.wantSats.toString()} sats</b>
+      <span>maker</span><b>${e.maker}</b>
+      <span>taker</span><b>${e.taker==='11111111111111111111111111111111'?'— (not accepted)':e.taker}</b>
+      <span>maker btc key</span><b>${e.btcXonly}</b>
+      <span>taker btc key</span><b>${e.takerBtcXonly===ZERO?'—':e.takerBtcXonly}</b>
+      <span>btc refund</span><b>${e.csv} blocks (OP_CSV)</b>
+      <span>created</span><b>${dt(e.createdAt)}</b>
+      <span>expiry</span><b>${dt(e.expiry)}</b>
+      <span>explorer</span><b><a href="https://solscan.io/account/${esc}" target="_blank" rel="noopener">solscan.io/account/${esc.slice(0,8)}…</a></b>
+    </div>`;
+  }catch(err){ out.innerHTML='<p class="verdict">'+err.message+'</p>'; }
+}
+$('go').onclick=run; document.addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+const q=new URLSearchParams(location.search); if(q.get('escrow')){$('esc').value=q.get('escrow'); if(q.get('secret'))$('sec').value=q.get('secret'); run();}
+</script></body></html>

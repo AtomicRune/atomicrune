@@ -1,12 +1,14 @@
 {
  "network": "mainnet",
  "program": "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U",
- "slot": 483864282,
+ "slot": 484000733,
  "offers": [
   {
    "escrow": "Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht",
    "maker": "AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G",
+   "taker": "8GVk1tGUdoQpkdGCu6WVXyFj66EJDMF1U3Kj2J8Hgqod",
    "mint": "8QnFSmxgLAq1sRvgsBjVPwMCFkFa9RBmzQWrQX1wdcZm",
+   "decimals": 6,
    "amount": "1000000000",
    "wantSats": "2000",
    "hash": "48a1d59250fff39762fe7c15c13ef88a10b8cd5caa46a004d912dc96850685d8",
@@ -17,17 +19,17 @@
    "status": "claimed",
    "btcCsvBlocks": 36,
    "htlc": "bc1pheek7xae2g30dq3hnsyqmzcng0c94e4plp5q7psr3ccu66rhf98s6et6wt",
+   "fundedSats": 0,
    "receipts": {
     "lock": "jWA7bfjbxYp7LhVhhvm5xC9gnf84UkkKQZdoowA8pKWgeUNtC9iLTvD27VnD1dfbDiTbFiACYMbDEwjzzRBPMLZ",
     "accept": "2dnJBnvLuzvKMfE4zgkUKsMMNjbhgCRvJKY7WQrVUeYZuNeesKWBQmxMBkTr1QK6edZSsfenXCcnitZAny6F3Nhz",
     "btcFund": "da9beabb7270e3a79f9e421bd36cc0b7ef096494c7acd7ad08bd461d3a047f45",
     "btcClaim": "af7b72f497c9576ab8ea9ea31e605ec2b93f017c63cb939a308af3a581171d84",
     "solClaim": "5uGmKn2kixJGm6uyRd6qZzkVQtnPE1bLoTNmqgj7FV2Y7eHuqKxB6F1pgxuixdUu5ZnhTivgJvrrhp3ULiyZYYmR"
-   },
-   "decimals": 6
+   }
   }
  ],
  "funded": 1,
  "medianSettleMin": 26,
- "at": "2026-12-20T16:15:22.734897Z"
+ "at": "2026-12-21T00:26:46.998Z"
 }

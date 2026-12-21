@@ -5,6 +5,10 @@
   {
    "source": "/paper",
    "destination": "/"
+  },
+  {
+   "source": "/feed/swaps.json",
+   "destination": "https://raw.githubusercontent.com/AtomicRune/atomicrune/main/feed/swaps.json"
   }
  ],
  "headers": [

@@ -1,0 +1,27 @@
+name: indexer
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+concurrency: { group: indexer, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=dev
+        working-directory: swap
+      - name: index mainnet escrows
+        run: node swap/scripts/index.mjs feed/swaps.json
+        env:
+          SOLANA_RPC: ${{ secrets.SOLANA_RPC || 'https://api.mainnet-beta.solana.com' }}
+      - name: commit the feed
+        run: |
+          git config user.name "AtomicRune"
+          git config user.email "dev@atomicrune.com"
+          git add feed/swaps.json
+          git diff --cached --quiet || git commit -m "feed: mainnet ledger update" && git push
