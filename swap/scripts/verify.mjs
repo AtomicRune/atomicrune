@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// Verify a swap from the terminal, without the website: reads the escrow from Solana, rebuilds the Bitcoin HTLC
-// address, reads it on Bitcoin and checks the secret on both chains against the hash. Read-only, no keys.
+// Verify a swap from the terminal, without the website: reads the escrow from Solana, rebuilds the HTLC address on
+// the other chain (Bitcoin, or Zcash when the escrow nonce says so), reads it there and checks the secret on both
+// chains against the hash. Read-only, no keys.
 //   node swap/scripts/verify.mjs <escrow address> [secret hex]
 // Exit code 0 when everything is consistent, 1 when something does not add up.
 import { Connection, PublicKey } from '@solana/web3.js';
 import * as bitcoin from 'bitcoinjs-lib'; import * as ecc from 'tiny-secp256k1';
 import { decodeEscrow, PROGRAM_ID, sha256hex } from '../client/solana-swap.js';
 import { makeHtlc, preimageFromClaimTx } from '../client/btc-htlc.js';
+import { makeZecHtlc, locktimeFor, chainOfNonce, preimageFromZecRaw } from '../client/zec-htlc.js';
+import * as zec from '../client/zec-net.js';
 
 bitcoin.initEccLib(ecc);
 const [addr, secretArg] = process.argv.slice(2);
@@ -30,9 +33,22 @@ if (e.preimage !== ZERO) { const ok = sha256hex(e.preimage) === e.hash; (ok ? ro
 else row('secret on solana', '— (not claimed)');
 if (secretArg) { const s = secretArg.toLowerCase().replace(/^0x/, ''); if (!/^[0-9a-f]{64}$/.test(s)) fail('your secret', 'must be 64 hex characters'); else (sha256hex(s) === e.hash ? row : fail)('your secret', sha256hex(s) === e.hash ? 'opens this escrow' : 'does not match this escrow'); }
 
-console.log('\nBITCOIN');
+const chain = chainOfNonce(e.nonce);
+console.log(chain === 'zec' ? '\nZCASH' : '\nBITCOIN');
 if (e.takerBtcXonly === ZERO) row('htlc', '— no taker yet, so no address exists');
-else {
+else if (chain === 'zec') {
+  const locktime = locktimeFor({ acceptedAt: e.acceptedAt, btcCsvBlocks: e.btcCsvBlocks });
+  const h = makeZecHtlc({ hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, locktime });
+  row('htlc address', h.address); row('rebuilt from', 'hash · maker key · taker key · locktime = accept + blocks × 600 s'); row('refund after', dt(locktime) + ' (OP_CHECKLOCKTIMEVERIFY)');
+  const txs = await zec.addressTxs(h.address).catch(() => []);
+  const fund = txs.filter(t => t.delta_zat > 0).at(-1), spend = txs.find(t => t.delta_zat < 0);
+  row('funded', fund ? `${fund.delta_zat} zats · tx ${fund.txid} · block ${fund.status === 'confirmed' ? fund.height : 'mempool'} · fee ${fund.fee_zat} zats` : '— nothing received yet');
+  if (spend) { const raw = await zec.rawTx(spend.txid); const s = raw ? preimageFromZecRaw(raw) : null;
+    row(s ? 'claimed' : 'refunded', `tx ${spend.txid} · block ${spend.status === 'confirmed' ? spend.height : 'mempool'} · fee ${spend.fee_zat} zats`);
+    if (s) { const ok = sha256hex(s) === e.hash; (ok ? row : fail)('secret on zcash', s + (ok ? ' · sha256 matches the hash' : ' · does NOT match'));
+      if (e.preimage !== ZERO) (s === e.preimage ? row : fail)('both chains', s === e.preimage ? 'same secret on Zcash and Solana' : 'secrets differ'); } }
+  else row('spent', '— not spent');
+} else {
   const { address } = makeHtlc({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: bitcoin.networks.bitcoin });
   row('htlc address', address); row('rebuilt from', 'hash · maker key · taker key · csv · NUMS internal key');
   const txs = await api(`/address/${address}/txs`) || [];
