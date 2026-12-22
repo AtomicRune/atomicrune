@@ -15,10 +15,13 @@ maker (has Runes, wants BTC)                      taker (has BTC, wants Runes)
 
 - `programs/atomicrune_swap/` the Solana program (Rust, anchor-lang). Four instructions: `lock`, `accept`, `claim`, `refund`. The escrow account is the order. Preimage is stored on chain at claim.
 - `client/solana-swap.js` instruction builders and account decoder (Anchor-compatible discriminators, no IDL needed).
+- `client/zec-htlc.js` the Zcash leg: a P2SH HTLC on the transparent pool (`t3…`), claim leaf `OP_SHA256 <h> OP_EQUALVERIFY <maker> OP_CHECKSIG`, refund leaf `<locktime> OP_CLTV OP_DROP <taker> OP_CHECKSIG` (Zcash has no OP_CSV, so the refund is an absolute unix time derived from the escrow: `acceptedAt + btc_csv_blocks × 600`). Builds and signs v5 transactions per ZIP-244 with no Zcash library (BLAKE2b digests, ECDSA). Tested against the official `zcash-test-vectors` (`tests/zip_0244.json`). The chain the taker pays on is the top byte of the escrow nonce: 0 Bitcoin, 1 Zcash.
 - `client/btc-htlc.js` the Taproot HTLC: claim leaf `OP_SHA256 <h> OP_EQUALVERIFY <maker> OP_CHECKSIG`, refund leaf `<n> OP_CSV OP_DROP <taker> OP_CHECKSIG`, NUMS internal key; claim/refund PSBT builders; preimage extraction from a witness.
 - `app/main.js` the browser app (Phantom + Unisat), bundled with esbuild to `../app/swap.js`; the page is `../app/index.html`, served at www.atomicrune.com/app.
 - `scripts/index.mjs` the read-only indexer that writes `../feed/swaps.json` (GitHub Actions, every 15 min). `scripts/verify.mjs <escrow> [secret]` verifies one swap on both chains from the terminal (`npm run verify -- <escrow>`).
 - `app/verify-entry.js` the Bitcoin half of `../verify/index.html`, bundled to `../verify/htlc.js` (`npm run build:verify`).
+- `scripts/zec.mjs address|status|claim|refund <escrow>` the Zcash leg from the terminal, through Blockchair (read utxos, broadcast). `--send` to broadcast, dry run otherwise.
+- `tests/zec.test.mjs` ZIP-244 txid and signature digests against the official vectors, address encoding against mainnet samples, claim and refund built and verified.
 - `tests/swap.test.mjs` offline Bitcoin tests, and the devnet end-to-end (`--devnet`): lock, wrong preimage rejected, claim, refund guard, expiry guard, listing.
 
 ## Build and deploy
@@ -28,6 +31,7 @@ maker (has Runes, wants BTC)                      taker (has BTC, wants Runes)
 cargo build-sbf --manifest-path programs/atomicrune_swap/Cargo.toml
 solana program deploy target/deploy/atomicrune_swap.so --program-id target/deploy/atomicrune_swap-keypair.json -u devnet
 npm test                 # Bitcoin HTLC, offline
+npm run test:zec         # Zcash HTLC, offline, official ZIP-244 vectors
 npm run test:devnet      # full flow on devnet (needs a funded deployer keypair)
 npx esbuild app/main.js --bundle --format=iife --platform=browser --minify --inject:./app/shim.js --alias:node:crypto=./app/crypto-shim.js --outfile=../app/swap.js
 ```
