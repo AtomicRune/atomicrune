@@ -67,6 +67,13 @@ console.log(`ZIP-244 vectors: ${pass} digests match`);
 assert.deepEqual(Z.base58decode('t1SqwRAAdSig6dE4EBPLonAait219VmkUjP').version, [0x1c, 0xb8], 'mainnet t1 prefix');
 assert.equal(hex(Z.scriptPubKeyOf('t3XwJjD2i6ViErPv9kcpkN2ZwkeFpp3np31')), 'a91492b397bdee561b60d7911abf1b20fb4bfd95a12687', 't3 scriptPubKey');
 assert.equal(Z.base58check(Z.MAINNET.p2sh, unhex('3927fc6d6abde224c0854ea249d5634c759cfa40')), 't3PmqM6HWmm6ge3vty2239azBSWuCZVdBxy', 't3 encoding');
+// branch ids: the chain's own upgrade table (mainnet, 2026-12-22). A wrong id is rejected by the node ("incorrect consensus branch id").
+assert.equal(Z.branchIdAt(3_705_070), Z.BRANCH_IDS.NU8, 'NU8 active at 3,705,070');
+assert.equal(Z.branchIdAt(3_684_999), Z.BRANCH_IDS.NU7); assert.equal(Z.branchIdAt(3_146_400), Z.BRANCH_IDS['NU6.1']); assert.equal(Z.branchIdAt(1_900_000), Z.BRANCH_IDS.NU5);
+// the first mainnet claim, as accepted by the network: txid reproduced from the raw transaction
+const CLAIM_RAW = '050000800a27a7269230e142000000000000000001f337e18621b356a33bd50148aab7a908fc527434af04ad2a2b1256703932f6c900000000df47304402205e8a668233de5cba56845b199860d65c1d8a198c7c46b33d622cc21e5a47fd0c02206b1509f6c3c7dfc8e0a2b472ebc3e0596a9f7bb28c7409d843798f971f1371b001205c550681f3698772bbc4aee43af5ee7cad4746026d73c1ebd7a08d9d6c168eae514c7363a820801b8b7f231566cb43cc04eae2ea58c5088d2bc350d5ee7ebd2ae400c51c3b8088210271957b425a5dac8c09f7ee129735b3cb19fffa83c1546865e28daa463a7e165eac670405202b6bb1752102d03e9c070c8922ccf49246e8061fa07e08989f94cbcf2780172a4036b7419448ac68ffffffff017c1c0300000000001976a9149f143cb2ea4c9610f6d1e2d9fadcf9aa03fb44f488ac000000';
+{ const { tx } = parseV5(CLAIM_RAW); assert.equal(Z.txidV5(tx), '431f3e6a6476c24c7109e4391de56d6b57a5b31f3f02bb5bdae990f7416f6c7d', 'mainnet claim txid'); assert.equal(Z.preimageFromZecRaw(CLAIM_RAW), '5c550681f3698772bbc4aee43af5ee7cad4746026d73c1ebd7a08d9d6c168eae'); }
+console.log('branch ids: NU8 on mainnet · first mainnet claim 431f3e6a… reproduced');
 console.log('addresses: t1 decodes, t3 encodes and decodes against mainnet samples');
 
 // ---- claim and refund ----

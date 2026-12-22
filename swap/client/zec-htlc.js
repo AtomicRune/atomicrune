@@ -17,14 +17,16 @@ import { createHash } from 'node:crypto';
 export const ZATS_PER_ZEC = 100_000_000n;
 export const MAINNET = { name: 'mainnet', p2sh: [0x1c, 0xbd], p2pkh: [0x1c, 0xb8] };
 export const TESTNET = { name: 'testnet', p2sh: [0x1c, 0xba], p2pkh: [0x1d, 0x25] };
-// Consensus branch ids by activation height (ZcashFoundation/zebra, parameters/network_upgrade.rs + constants.rs).
-// A signature made with the wrong branch id is invalid, so callers pass the current chain height.
+// Consensus branch ids (ZIP-252/253/…): a signature made under the wrong branch id is invalid, so callers pass the
+// current chain height. Mainnet activation heights as reported by the chain itself (explorer /api/v1/upgrades,
+// 2026-12-22). Prefer zec-net.currentBranchId(), which reads the live upgrade table.
+export const BRANCH_IDS = { NU5: 0xc2d6d0b4, NU6: 0xc8e71055, 'NU6.1': 0x4dec4df0, 'NU6.2': 0x5437f330, 'NU6.3': 0x37a5165b, NU7: 0x77190ad9, NU8: 0x42e13092 };
 export const BRANCHES = {
-  mainnet: [[2_976_000, 0xc8e71055], [3_536_500, 0x4dec4df0], [4_052_000, 0x5437f330], [4_134_000, 0x37a5165b], [4_465_026, 0x77190ad9], [4_726_000, 0x42e13092]],
-  testnet: [[2_726_400, 0xc8e71055], [3_146_400, 0x4dec4df0], [3_364_600, 0x5437f330], [3_428_143, 0x37a5165b], [3_543_405, 0x77190ad9], [3_685_000, 0x42e13092]],
+  mainnet: [[2_726_400, BRANCH_IDS.NU6], [3_146_400, BRANCH_IDS['NU6.1']], [3_364_600, BRANCH_IDS['NU6.2']], [3_428_143, BRANCH_IDS['NU6.3']], [3_543_405, BRANCH_IDS.NU7], [3_685_000, BRANCH_IDS.NU8]],
+  testnet: [[2_976_000, BRANCH_IDS.NU6], [3_536_500, BRANCH_IDS['NU6.1']], [4_052_000, BRANCH_IDS['NU6.2']], [4_134_000, BRANCH_IDS['NU6.3']], [4_465_026, BRANCH_IDS.NU7], [4_726_000, BRANCH_IDS.NU8]],
 };
 export function branchIdAt(height, network = 'mainnet') {
-  const t = BRANCHES[network]; let id = 0xc2d6d0b4; // NU5
+  const t = BRANCHES[network]; let id = BRANCH_IDS.NU5;
   for (const [h, b] of t) if (height >= h) id = b;
   return id;
 }
@@ -152,10 +154,27 @@ export function buildZecClaim({ ecc, htlc, utxo, preimageHex, makerPriv, toAddre
 export function buildZecRefund({ ecc, htlc, utxo, takerPriv, toAddress, feeZats = ZIP317_FEE(1, 1), branchId }) {
   return spend({ ecc, htlc, utxo, privKey: takerPriv, toAddress, feeZats, branchId, lockTime: htlc.locktime, sequence: 0xfffffffe, unlock: Uint8Array.from([OP.FALSE]) });
 }
+// Plain P2PKH spend (one input, one output), used to move funds out of a test key. Same ZIP-244 signing.
+export function buildP2pkhSpend({ ecc, utxo, priv, fromAddress, toAddress, feeZats = ZIP317_FEE(1, 1), branchId, network = MAINNET, expiryHeight = 0 }) {
+  const value = BigInt(utxo.value) - BigInt(feeZats); if (value <= 0n) throw new Error('fee exceeds the utxo');
+  const spk = scriptPubKeyOf(fromAddress, network);
+  const tx = { branchId, lockTime: 0, expiryHeight, inputs: [{ txid: utxo.txid, vout: utxo.vout, sequence: 0xffffffff }], outputs: [{ value, scriptPubKey: scriptPubKeyOf(toAddress, network) }] };
+  const digest = sighashV5(tx, 0, [{ value: BigInt(utxo.value), scriptPubKey: spk }]);
+  const sig = derSig(u8(ecc.sign(digest, u8(priv))), 0x01);
+  tx.inputs[0].scriptSig = concat(push(sig), push(u8(ecc.pointFromScalar(u8(priv), true))));
+  return { tx, hex: hex(serializeV5(tx)), txid: txidV5(tx), sighash: hex(digest) };
+}
 // Read the preimage back from a claim's scriptSig (hex): <sig> <preimage> OP_TRUE <redeem>.
 export function preimageFromZecClaim(scriptSigHex) {
   const b = unhex(scriptSigHex); let o = 0; const items = [];
   while (o < b.length) { const op = b[o++]; if (op === 0) { items.push(new Uint8Array(0)); continue; } let n = op; if (op === 0x4c) n = b[o++]; else if (op === 0x4d) { n = b[o] | (b[o + 1] << 8); o += 2; } else if (op > 0x4d) { items.push(Uint8Array.from([op])); continue; } items.push(b.subarray(o, o + n)); o += n; }
   const p = items.find((x, i) => i > 0 && x.length === 32); return p ? hex(p) : null;
+}
+// Read the preimage from a raw v5 transaction: the first input whose scriptSig ends with our redeem script.
+export function preimageFromZecRaw(rawHex, _scriptPubKey) {
+  const b = unhex(rawHex); let o = 20; const cs = () => { const x = b[o++]; if (x < 253) return x; if (x === 253) { const v = b[o] | (b[o + 1] << 8); o += 2; return v; } const v = new DataView(b.buffer, b.byteOffset + o, 4).getUint32(0, true); o += 4; return v; };
+  const nin = cs();
+  for (let i = 0; i < nin; i++) { o += 36; const n = cs(); const ss = b.subarray(o, o + n); o += n + 4; const p = preimageFromZecClaim(hex(ss)); if (p) return p; }
+  return null;
 }
 export { hex, unhex, concat, le32, le64, varBytes };

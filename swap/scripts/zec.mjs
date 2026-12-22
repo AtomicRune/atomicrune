@@ -11,6 +11,7 @@ import { Connection, PublicKey } from '@solana/web3.js';
 import * as ecc from 'tiny-secp256k1';
 import { decodeEscrow, PROGRAM_ID } from '../client/solana-swap.js';
 import * as Z from '../client/zec-htlc.js';
+import * as N from '../client/zec-net.js';
 
 const [cmd, escrowArg, toArg] = process.argv.slice(2); const send = process.argv.includes('--send');
 if (!cmd || !escrowArg) { console.error('usage: zec.mjs address|status|claim|refund <escrow> [to] [--send]'); process.exit(2); }
@@ -32,7 +33,7 @@ row('escrow', escrowArg); row('state', e.statusText); row('hash', e.hash); row('
 row('htlc', htlc.address); row('refund after', new Date(locktime * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'); row('redeem', htlc.redeemHex);
 if (cmd === 'address') process.exit(0);
 
-const stats = await api('/stats'); const height = stats.data.blocks; const branchId = Z.branchIdAt(height);
+const { height, branchId } = await N.currentBranchId();
 const dash = await api(`/dashboards/address/${htlc.address}?limit=50`); const a = dash.data[htlc.address];
 const utxos = (a.utxo || []).map(u => ({ txid: u.transaction_hash, vout: u.index, value: u.value, height: u.block_id }));
 row('height', `${height} · branch ${branchId.toString(16)}`); row('received', `${a.address.received} zats in ${a.address.transaction_count} tx`); row('unspent', utxos.length ? utxos.map(u => `${u.value} zats · ${u.txid.slice(0, 16)}… · ${u.height > 0 ? 'block ' + u.height : 'mempool'}`).join('\n' + ' '.repeat(15)) : '—');

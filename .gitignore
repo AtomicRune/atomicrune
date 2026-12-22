@@ -4,3 +4,4 @@ node_modules
 swap/target
 !swap/target/deploy/atomicrune_swap-keypair.json
 swap/scripts/.mainnet-swap.json
+swap/scripts/.zec-test.json
