@@ -11,7 +11,8 @@ import { makeHtlc, buildClaim, buildRefund, preimageFromClaimTx } from '../clien
 bitcoin.initEccLib(ecc); const ECPair = ECPairFactory(ecc);
 const RPC = process.env.SOLANA_RPC || 'https://api.devnet.solana.com';
 const c = new Connection(RPC, 'confirmed');
-const deployer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(process.env.DEPLOYER || `${process.env.HOME}/.config/solana/id.json`))));
+const keyFile = process.env.DEPLOYER || `${process.env.HOME}/.config/solana/id.json`;
+const deployer = process.argv.includes('--devnet') ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(keyFile)))) : null; // only the devnet run needs a funded key
 const ok = (cond, msg) => { if (!cond) throw new Error('FAIL ' + msg); console.log('ok  ', msg); };
 
 async function solanaTests() {
