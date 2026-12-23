@@ -1,0 +1,26 @@
+name: tests
+on:
+  push:
+    branches: [main]
+    paths: ['swap/**', 'mcp/**', '.github/workflows/tests.yml']
+  pull_request:
+  workflow_dispatch:
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: swap
+      - name: bitcoin htlc
+        run: npm test
+        working-directory: swap
+      - name: zcash htlc and zip-244 vectors
+        run: npm run test:zec
+        working-directory: swap
+      - name: mcp server
+        run: npm test
+        working-directory: mcp

@@ -1,0 +1,9 @@
+{
+  "name": "atomicrune-mcp",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "AtomicRune as MCP tools: offers, escrows, HTLC addresses on Bitcoin and Zcash, end-to-end verification. Read-only. Uses swap/node_modules, nothing to install here.",
+  "bin": { "atomicrune-mcp": "server.js" },
+  "scripts": { "start": "node server.js", "test": "node test.mjs" }
+}
