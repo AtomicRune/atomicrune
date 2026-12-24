@@ -24,6 +24,7 @@ The taker's Bitcoin refund must open before the maker's Solana expiry, with marg
 - `swap/` the protocol. `programs/atomicrune_swap` is the Solana program (Anchor 0.31, four instructions: `lock`, `accept`, `claim`, `refund`, expiries bounded between 30 minutes and 14 days, no admin). `client/` holds the Bitcoin HTLC builder (bitcoinjs-lib, Taproot) and the IDL-less Solana instruction builders. `tests/` runs a full swap on devnet. See `swap/README.md`.
 - `app/` the swap app: `index.html` plus `swap.js`, bundled from `swap/app/main.js`. Phantom for Solana, Unisat for Bitcoin. Secrets are generated in the browser and never leave it.
 - `mcp/` an MCP server: the protocol as tools for an AI agent. Offers, escrow decoding, HTLC addresses on Bitcoin and Zcash, end-to-end verification. Read-only, one file, no keys. See `mcp/README.md`.
+- `docs/quantum.md` the post-quantum posture, piece by piece: the hashlock holds, the signatures do not, where each leg stands.
 - `index.html` the protocol page. `coins.js` and `vendor/three.min.js` render the glass rings. `feed/` holds the JSON the page reads for live numbers.
 - `brand/` marks, banner and token image. `fonts/` Manrope and Spline Sans Mono.
 

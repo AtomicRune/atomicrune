@@ -38,12 +38,14 @@ Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com
 | `htlc_address` | the address for a hash, two keys and a refund delay, computed locally. Check an address before paying it | nothing |
 | `secret` | a fresh secret, its hash and a nonce for BTC or ZEC, for a maker about to lock. Returned to the caller only, never stored | nothing |
 | `chains` | Solana slot, Bitcoin height and fee hints, Zcash height and active upgrade | all three |
+| `quantum` | post-quantum posture: what a quantum computer would break here and what it would not. With an address: that swap's live exposure, keys public since when, key path or not, seconds the coins sat in the HTLC | nothing, or Solana + Bitcoin or Zcash |
 
 ## What an agent can do with it
 
 - Answer "is this swap real?" with block numbers, not opinions: `verify` on the escrow address.
 - Check that the address a counterparty sent matches the escrow it claims to belong to: `escrow` gives the rebuilt address, `htlc_address` recomputes it from parameters.
 - Watch the book: `offers` with `status: "open"`.
+- Ask the uncomfortable question: `quantum` with an escrow address says which keys were exposed, since when, and for how long the coins sat. See `docs/quantum.md`.
 - Prepare a lock: `secret` for the hash and nonce, `chains` for expiries and fees. Signing stays in the agent's own wallet; this server never holds a key.
 
 ## Example

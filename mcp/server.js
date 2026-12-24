@@ -53,18 +53,18 @@ async function readOtherChain(e, htlc) {
   if (!htlc) return null;
   if (htlc.chain === 'zec') {
     const txs = await zec.addressTxs(htlc.address).catch(() => []);
-    const fund = txs.filter(t => t.delta_zat > 0).at(-1), spend = txs.find(t => t.delta_zat < 0);
-    const out = { funded: fund ? { txid: fund.txid, zats: fund.delta_zat, block: fund.status === 'confirmed' ? fund.height : null, feeZats: fund.fee_zat } : null, spend: null, secret: null };
+    const fund = txs.filter(t => t.delta_zat > 0).at(-1), spend = txs.find(t => t.delta_zat < 0); const inBlock = t => t.status === 'confirmed' || t.status === 'final';
+    const out = { funded: fund ? { txid: fund.txid, zats: fund.delta_zat, block: inBlock(fund) ? fund.height : null, time: fund.time || null, feeZats: fund.fee_zat } : null, spend: null, secret: null };
     if (spend) { const raw = await zec.rawTx(spend.txid); const s = raw ? preimageFromZecRaw(raw) : null;
-      out.spend = { txid: spend.txid, kind: s ? 'claim' : 'refund', block: spend.status === 'confirmed' ? spend.height : null, feeZats: spend.fee_zat }; out.secret = s; }
+      out.spend = { txid: spend.txid, kind: s ? 'claim' : 'refund', block: inBlock(spend) ? spend.height : null, time: spend.time || null, feeZats: spend.fee_zat }; out.secret = s; }
     return out;
   }
   const txs = await mempool(`/address/${htlc.address}/txs`) || [];
   const out = { funded: null, spend: null, secret: null };
   for (const t of txs) {
-    const o = t.vout.find(o => o.scriptpubkey_address === htlc.address); if (o && !out.funded) out.funded = { txid: t.txid, sats: o.value, block: t.status.block_height || null, feeSats: t.fee };
+    const o = t.vout.find(o => o.scriptpubkey_address === htlc.address); if (o && !out.funded) out.funded = { txid: t.txid, sats: o.value, block: t.status.block_height || null, time: t.status.block_time || null, feeSats: t.fee };
     const i = t.vin.find(i => i.prevout?.scriptpubkey_address === htlc.address);
-    if (i) { const claim = (i.witness || []).length === 4; out.spend = { txid: t.txid, kind: claim ? 'claim' : 'refund', block: t.status.block_height || null, feeSats: t.fee }; if (claim) out.secret = preimageFromClaimTx(i.witness) || null; }
+    if (i) { const claim = (i.witness || []).length === 4; out.spend = { txid: t.txid, kind: claim ? 'claim' : 'refund', block: t.status.block_height || null, time: t.status.block_time || null, feeSats: t.fee }; if (claim) out.secret = preimageFromClaimTx(i.witness) || null; }
   }
   return out;
 }
@@ -147,6 +147,47 @@ const tools = {
     run: async () => {
       const [slot, btcH, fees, z] = await Promise.all([conn.getSlot().catch(() => null), mempool('/blocks/tip/height'), mempool('/v1/fees/recommended'), zec.currentBranchId().catch(() => null)]);
       return { solana: { slot, rpc: RPC }, bitcoin: { height: btcH, feesSatPerVb: fees }, zcash: { height: z?.height ?? null, upgrade: z?.name ?? null, branchId: z ? '0x' + z.branchId.toString(16) : null, explorer: zec.EXPLORER } };
+    },
+  },
+  quantum: {
+    description: 'Post-quantum posture, stated plainly: what a large quantum computer would break here and what it would not. Without an address: the static map (hashlock, signatures, key exposure per chain, the attack, what holds). With an escrow address: the live exposure of that swap, read from the chains: which keys are public since when, whether the HTLC has a key path, how long the coins sat exposed.',
+    input: { type: 'object', properties: { address: { type: 'string', description: 'optional escrow account (base58)' } } },
+    run: async ({ address } = {}) => {
+      const posture = {
+        hashlock: { primitive: 'sha256', secretBytes: 32, preimage: { classical: '2^256', grover: '2^128' }, verdict: 'resistant',
+          note: 'Grover halves the exponent and nothing more. 2^128 is out of reach for any machine. The lock does not depend on a curve.' },
+        signatures: { solana: 'ed25519', bitcoin: 'schnorr on secp256k1', zcash: 'ecdsa on secp256k1', verdict: 'not resistant',
+          note: 'Shor on a large fault-tolerant quantum computer derives each private key from its public key. No such machine exists today.' },
+        exposure: {
+          solana: 'the escrow stores the maker Solana key and the maker x-only key for BTC or ZEC from lock; the taker keys from accept',
+          bitcoin: 'P2TR: the output key sits in the scriptPubKey from funding on, so a key path exists. The internal key is NUMS: nobody holds it today; Shor could derive it',
+          zcash: 'P2SH: only HASH160(script) is on chain until the spend; the public keys appear in the spending input',
+        },
+        attack: 'With such a machine: derive the maker key from the escrow, wait for the claim to put the secret in the mempool, outbid it with a competing spend. On Bitcoin, also a key-path spend at any moment while the HTLC is funded. Without the secret, nothing else opens.',
+        holds: ['the secret: 256 bits behind sha256', 'atomicity: one secret opens both sides, or neither opens', 'the refund timelocks: consensus rules, not cryptography'],
+        breaks: ['the maker and taker signatures on all three chains', 'the Taproot key path, held by nobody today but derivable'],
+        mitigations: { now: ['fresh keys for every swap, never reused', 'short refund windows: exposure is minutes, not years', 'coins sit in the HTLC only between funding and claim'],
+                       next: ['a P2WSH leg on Bitcoin: script hidden until spend, no key path, the same posture as the Zcash leg'] },
+      };
+      if (!address) return posture;
+      const e = await readEscrow(address); const htlc = htlcOf(e); const other = await readOtherChain(e, htlc);
+      const taker = e.taker.toBase58() === NULL ? null : e.taker.toBase58();
+      const keysPublic = { makerSolana: { key: e.maker.toBase58(), curve: 'ed25519', since: iso(e.createdAt), where: 'escrow account' },
+        makerOtherChain: { key: e.btcXonly, curve: 'secp256k1', since: iso(e.createdAt), where: 'escrow account' } };
+      if (taker) { keysPublic.takerSolana = { key: taker, curve: 'ed25519', since: iso(e.acceptedAt), where: 'escrow account' };
+        keysPublic.takerOtherChain = { key: e.takerBtcXonly, curve: 'secp256k1', since: iso(e.acceptedAt), where: 'escrow account' }; }
+      const funded = other?.funded, spend = other?.spend;
+      const coins = funded ? { from: { txid: funded.txid, block: funded.block, time: funded.time ? iso(funded.time) : null },
+        until: spend ? { txid: spend.txid, kind: spend.kind, block: spend.block, time: spend.time ? iso(spend.time) : null } : 'still in the HTLC',
+        seconds: funded.time ? (spend?.time || Math.floor(Date.now() / 1000)) - funded.time : null } : null;
+      const keyPath = htlc?.kind === 'P2TR';
+      return {
+        escrow: address, chain: chainOfNonce(e.nonce), status: e.statusText,
+        secret: other?.secret ? 'published in the claim on ' + htlc.chain.toUpperCase() + ', as designed' : e.preimage !== ZERO ? 'published on Solana, as designed' : 'not revealed yet',
+        keysPublic, htlc: htlc ? { address: htlc.address, kind: htlc.kind, keyPath, scriptHiddenUntilSpend: !keyPath } : null, coinsExposed: coins,
+        quantumSteal: keyPath ? 'key path: at any moment while funded, no secret needed' : 'only by outbidding the claim in the seconds between broadcast and block, after deriving the maker key',
+        holds: posture.holds, breaks: posture.breaks,
+      };
     },
   },
 };

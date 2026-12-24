@@ -12,7 +12,7 @@ const tool = async (name, args) => { const m = await call('tools/call', { name, 
 const init = await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
 assert.equal(init.result.serverInfo.name, 'atomicrune');
 const list = await call('tools/list', {});
-assert.deepEqual(list.result.tools.map(t => t.name).sort(), ['chains', 'escrow', 'htlc_address', 'offers', 'protocol', 'secret', 'verify']);
+assert.deepEqual(list.result.tools.map(t => t.name).sort(), ['chains', 'escrow', 'htlc_address', 'offers', 'protocol', 'quantum', 'secret', 'verify']);
 
 // The first mainnet swap, rebuilt from its escrow fields: must give the address that was funded at block 980950.
 const btc = await tool('htlc_address', { chain: 'btc', hash: '48a1d59250fff39762fe7c15c13ef88a10b8cd5caa46a004d912dc96850685d8', blocks: 36,
@@ -25,5 +25,6 @@ assert.match(z.address, /^t3/); assert.equal(z.locktime, 1766400000 + 36 * 600);
 const b = await tool('htlc_address', { chain: 'btc', hash: s.hash, makerKey: s.secret, takerKey: s.hash, blocks: 36 });
 assert.match(b.address, /^bc1p/);
 const p = await tool('protocol', {}); assert.equal(p.program, '5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U');
+const q = await tool('quantum', {}); assert.equal(q.hashlock.verdict, 'resistant'); assert.equal(q.signatures.verdict, 'not resistant'); assert.equal(q.hashlock.preimage.grover, '2^128');
 const ping = await call('ping', {}); assert.deepEqual(ping.result, {});
 srv.kill(); console.log('mcp: ok');
