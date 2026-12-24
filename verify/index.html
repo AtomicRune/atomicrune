@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Verify a swap · AtomicRune</title>
-<meta name="description" content="Paste an escrow address. Your browser reads the escrow from Solana, rebuilds the Bitcoin HTLC address, reads both chains and checks the secret. No server.">
+<meta name="description" content="Paste an escrow address. Your browser reads the escrow from Solana, rebuilds the Bitcoin or Zcash HTLC address, reads both chains, checks the secret and shows the quantum exposure of the swap. No server.">
 <link rel="icon" type="image/png" sizes="64x64" href="/brand/mark-coin-64.png">
 <script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
 <style>
@@ -34,12 +34,12 @@ button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:va
 </style><link rel="stylesheet" href="/theme.css"></head><body><div class="wrap">
 <div class="nav"><a class="b" href="/"><img src="/brand/mark-coin.svg" alt="">ATOMICRUNE</a><div class="rr"><span class="r">verify · both chains · runs in your browser</span><button class="theme-btn" type="button" aria-label="Switch to night mode"></button></div></div>
 <h1>Verify a swap <em>yourself.</em></h1>
-<p class="lede">Paste an escrow address. Your browser reads the account straight from Solana, rebuilds the Bitcoin HTLC address from the four values stored in it, reads that address on Bitcoin and shows the hash, the state and, once claimed, the secret on both chains. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
+<p class="lede">Paste an escrow address. Your browser reads the account straight from Solana, rebuilds the Bitcoin or Zcash HTLC address from the values stored in it, reads that address on its chain and shows the hash, the state and, once claimed, the secret on both chains. Then it says what a quantum computer would and would not open in this swap. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
 <div class="row"><label for="esc">Escrow address (Solana)</label><input id="esc" placeholder="Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht" spellcheck="false"></div>
 <div class="row"><label for="sec">Secret to test (32 bytes, hex) · optional</label><input id="sec" placeholder="paste the preimage from a Bitcoin claim witness, or leave empty" spellcheck="false"></div>
 <button id="go">Read the escrow</button>
 <div class="card" id="out"></div>
-<div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>; the Bitcoin address is rebuilt with <code>btc-htlc.js</code> (same Taproot tree as the app) and read from mempool.space; the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
+<div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>; the Bitcoin address is rebuilt with <code>btc-htlc.js</code> (same Taproot tree as the app) and read from mempool.space; a Zcash address is rebuilt with <code>zec-htlc.js</code> (P2SH, locktime = accepted + blocks × 600 s) and read from the Zcash Explorer; the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
 </div>
 <script src="/verify/htlc.js"></script>
 <script src="/theme.js"></script>
@@ -57,7 +57,7 @@ async function run(){
     if(v.owner!==PROGRAM) throw new Error('That account is not owned by the AtomicRune program ('+v.owner+').');
     const d=Uint8Array.from(atob(v.data[0]),c=>c.charCodeAt(0)); const dv=new DataView(d.buffer);
     const pk=o=>b58(d.subarray(o,o+32)), h=o=>hex(d.subarray(o,o+32)), u64=o=>dv.getBigUint64(o,true), i64=o=>dv.getBigInt64(o,true);
-    const e={maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),hash:h(144),preimage:h(176),expiry:Number(i64(208)),createdAt:Number(i64(216)),wantSats:u64(224),btcXonly:h(232),csv:dv.getUint16(264,true),status:d[274],takerBtcXonly:h(276)};
+    const e={maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),hash:h(144),preimage:h(176),expiry:Number(i64(208)),createdAt:Number(i64(216)),wantSats:u64(224),btcXonly:h(232),csv:dv.getUint16(264,true),nonce:u64(266),status:d[274],takerBtcXonly:h(276),acceptedAt:Number(i64(308))}; e.chain=window.ATOMICRUNE_HTLC.chainOfNonce(e.nonce); e.CH=e.chain==='zec'?'Zcash':'Bitcoin';
     const st=['open','claimed','refunded','accepted'][e.status]||'unknown'; const ZERO='0'.repeat(64);
     let verdict='', rows='';
     if(sec){ if(!/^[0-9a-f]{64}$/.test(sec)) throw new Error('A secret is 32 bytes: 64 hex characters.');
@@ -66,36 +66,38 @@ async function run(){
       rows+=`<span>sha256(secret)</span><b class="${ok?'ok':'bad'}">${hh}</b>`; }
     else if(e.preimage!==ZERO){ const hh=await sha256(e.preimage); verdict=`<p class="verdict good">✓ Claimed. The secret below is stored on chain and hashes to the escrow hash: ${hh===e.hash?'match':'MISMATCH'}.</p>`; }
     else verdict=`<p class="verdict">Escrow is ${st}. No secret revealed yet.</p>`;
-    const dt=t=>t?new Date(t*1000).toISOString().replace('T',' ').slice(0,16)+' UTC':'—';
     out.innerHTML=verdict+`<div class="k">
       <span>state</span><b class="ok">${st}</b>
+      <span>taker pays on</span><b>${e.CH}${e.chain==='zec'?' · P2SH HTLC on the transparent pool, OP_CHECKLOCKTIMEVERIFY refund':' · Taproot HTLC, OP_CHECKSEQUENCEVERIFY refund'}</b>
       <span>escrow hash</span><b>${e.hash}</b>
       <span>secret on chain</span><b>${e.preimage===ZERO?'— (not claimed yet)':e.preimage}</b>
       <span>amount</span><b>${e.amount.toString()} base units of ${e.mint}</b>
-      <span>wants</span><b>${e.wantSats.toString()} sats</b>
+      <span>wants</span><b>${e.wantSats.toString()} ${e.chain==='zec'?'zats':'sats'}</b>
       <span>maker</span><b>${e.maker}</b>
       <span>taker</span><b>${e.taker==='11111111111111111111111111111111'?'— (not accepted)':e.taker}</b>
-      <span>maker btc key</span><b>${e.btcXonly}</b>
-      <span>taker btc key</span><b>${e.takerBtcXonly===ZERO?'—':e.takerBtcXonly}</b>
-      <span>btc refund</span><b>${e.csv} blocks (OP_CSV)</b>
+      <span>maker ${e.chain} key</span><b>${e.btcXonly}</b>
+      <span>taker ${e.chain} key</span><b>${e.takerBtcXonly===ZERO?'—':e.takerBtcXonly}</b>
+      <span>${e.chain} refund</span><b>${e.chain==='zec'?e.csv+' × 600 s after accept (OP_CHECKLOCKTIMEVERIFY)':e.csv+' blocks (OP_CSV)'}</b>
       <span>created</span><b>${dt(e.createdAt)}</b>
+      <span>accepted</span><b>${e.acceptedAt?dt(e.acceptedAt):'—'}</b>
       <span>expiry</span><b>${dt(e.expiry)}</b>
       <span>explorer</span><b><a href="https://solscan.io/account/${esc}" target="_blank" rel="noopener">solscan.io/account/${esc.slice(0,8)}…</a></b>
-    </div><div id="btc"></div>`;
-    await bitcoinSide(e);
+    </div><div id="btc"></div><div id="quantum"></div>`;
+    const info=e.chain==='zec'?await zcashSide(e):await bitcoinSide(e);
+    quantumSide(e,info);
   }catch(err){ out.innerHTML='<p class="verdict">'+err.message+'</p>'; }
 }
 async function bitcoinSide(e){
   const b=$('btc'); const ZERO='0'.repeat(64);
-  if(e.takerBtcXonly===ZERO){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>— no taker yet, so no Bitcoin address exists for this swap</b></div>'; return; }
-  let addr; try{ addr=window.ATOMICRUNE_HTLC.address(e.hash,e.btcXonly,e.takerBtcXonly,e.csv); }catch(err){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>could not rebuild the address: '+err.message+'</b></div>'; return; }
+  if(e.takerBtcXonly===ZERO){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>— no taker yet, so no Bitcoin address exists for this swap</b></div>'; return null; }
+  let addr; try{ addr=window.ATOMICRUNE_HTLC.address(e.hash,e.btcXonly,e.takerBtcXonly,e.csv); }catch(err){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>could not rebuild the address: '+err.message+'</b></div>'; return null; }
   let rows=`<span>htlc address</span><b><a href="https://mempool.space/address/${addr}" target="_blank" rel="noopener">${addr}</a></b><span>rebuilt from</span><b>sha256 hash · maker key · taker key · ${e.csv} blocks · NUMS internal key</b>`;
   b.innerHTML='<div class="sec">Bitcoin side · rebuilt in your browser</div><div class="k">'+rows+'<span>mempool</span><b>reading…</b></div>';
   let txs=[]; try{ txs=await fetch('https://mempool.space/api/address/'+addr+'/txs').then(r=>r.json()); }catch{}
   if(!Array.isArray(txs)) txs=[];
   let fund=null,spend=null;
-  for(const t of txs){ const o=t.vout.find(o=>o.scriptpubkey_address===addr); if(o&&!fund) fund={txid:t.txid,sats:o.value,ok:t.status.confirmed,h:t.status.block_height};
-    const i=t.vin.find(i=>i.prevout?.scriptpubkey_address===addr); if(i) spend={txid:t.txid,w:i.witness||[],ok:t.status.confirmed,h:t.status.block_height}; }
+  for(const t of txs){ const o=t.vout.find(o=>o.scriptpubkey_address===addr); if(o&&!fund) fund={txid:t.txid,sats:o.value,ok:t.status.confirmed,h:t.status.block_height,time:t.status.block_time};
+    const i=t.vin.find(i=>i.prevout?.scriptpubkey_address===addr); if(i) spend={txid:t.txid,w:i.witness||[],ok:t.status.confirmed,h:t.status.block_height,time:t.status.block_time}; }
   const tx=x=>`<a href="https://mempool.space/tx/${x.txid}" target="_blank" rel="noopener">${x.txid.slice(0,16)}…</a> · ${x.ok?'block '+x.h:'unconfirmed'}`;
   rows+=`<span>funded</span><b>${fund?fund.sats+' sats · '+tx(fund):'— nothing received at this address yet'}</b>`;
   if(spend){ const claim=spend.w.length===4, secret=claim?window.ATOMICRUNE_HTLC.preimageFromWitness(spend.w):null;
@@ -103,6 +105,44 @@ async function bitcoinSide(e){
     if(secret){ const hh=await sha256(secret); const ok=hh===e.hash; rows+=`<span>secret on bitcoin</span><b class="${ok?'ok':'bad'}">${secret}</b><span>sha256 of it</span><b>${ok?'matches the escrow hash':'does NOT match the escrow hash'}${e.preimage!==ZERO?(e.preimage===secret?' · same secret as on Solana':' · DIFFERENT from the secret on Solana'):''}</b>`; } }
   else rows+=`<span>spent</span><b>— not spent</b>`;
   b.innerHTML='<div class="sec">Bitcoin side · rebuilt in your browser</div><div class="k">'+rows+'</div>';
+  return {chain:'btc',kind:'P2TR',keyPath:true,fundTime:fund?.time||null,spendTime:spend?.time||null,funded:!!fund,spent:!!spend,fundBlock:fund?.h,spendBlock:spend?.h};
+}
+const dt=t=>t?new Date(t*1000).toISOString().replace('T',' ').slice(0,16)+' UTC':'—';
+async function zcashSide(e){
+  const b=$('btc'); const ZERO='0'.repeat(64); const EX='https://mainnet.zcashexplorer.app';
+  if(e.takerBtcXonly===ZERO){ b.innerHTML='<div class="sec">Zcash side</div><div class="k"><span>htlc</span><b>— no taker yet, so no Zcash address exists for this swap</b></div>'; return null; }
+  const lt=window.ATOMICRUNE_HTLC.zecLocktime({acceptedAt:e.acceptedAt,btcCsvBlocks:e.csv});
+  let addr; try{ addr=window.ATOMICRUNE_HTLC.zecAddress(e.hash,e.btcXonly,e.takerBtcXonly,lt); }catch(err){ b.innerHTML='<div class="sec">Zcash side</div><div class="k"><span>htlc</span><b>could not rebuild the address: '+err.message+'</b></div>'; return null; }
+  let rows=`<span>htlc address</span><b><a href="${EX}/address/${addr}" target="_blank" rel="noopener">${addr}</a></b><span>rebuilt from</span><b>sha256 hash · maker key · taker key · locktime ${lt} (${dt(lt)}) = accepted + ${e.csv} × 600 s · P2SH on the transparent pool</b>`;
+  b.innerHTML='<div class="sec">Zcash side · rebuilt in your browser</div><div class="k">'+rows+'<span>explorer</span><b>reading…</b></div>';
+  let txs=[]; try{ txs=(await fetch(`${EX}/api/v1/address/${addr}/txs`).then(r=>r.json())).txs||[]; }catch{}
+  const fund=txs.filter(t=>t.delta_zat>0).at(-1)||null, spend=txs.find(t=>t.delta_zat<0)||null;
+  const inb=t=>t.status==='confirmed'||t.status==='final';
+  const tx=x=>`<a href="${EX}/transactions/${x.txid}" target="_blank" rel="noopener">${x.txid.slice(0,16)}…</a> · ${inb(x)?'block '+x.height:'unconfirmed'}`;
+  rows+=`<span>funded</span><b>${fund?fund.delta_zat+' zats · '+tx(fund):'— nothing received at this address yet'}</b>`;
+  if(spend){ let raw=null; try{ raw=(await fetch(`${EX}/transactions/${spend.txid}/raw`).then(r=>r.json())).hex||null; }catch{}
+    const secret=raw?window.ATOMICRUNE_HTLC.zecPreimageFromRaw(raw):null; const claim=!!secret;
+    rows+=`<span>${claim?'claimed':'refunded'}</span><b>${tx(spend)} · v5 transaction, ZIP-244 sighash · scriptSig: ${claim?'sig · secret · OP_TRUE · redeem script':'sig · OP_FALSE · redeem script'}</b>`;
+    if(secret){ const hh=await sha256(secret); const ok=hh===e.hash; rows+=`<span>secret on zcash</span><b class="${ok?'ok':'bad'}">${secret}</b><span>sha256 of it</span><b>${ok?'matches the escrow hash':'does NOT match the escrow hash'}${e.preimage!==ZERO?(e.preimage===secret?' · same secret as on Solana':' · DIFFERENT from the secret on Solana'):''}</b>`; } }
+  else rows+=`<span>spent</span><b>— not spent</b>`;
+  b.innerHTML='<div class="sec">Zcash side · rebuilt in your browser</div><div class="k">'+rows+'</div>';
+  return {chain:'zec',kind:'P2SH',keyPath:false,fundTime:fund?.time||null,spendTime:spend?.time||null,funded:!!fund,spent:!!spend,fundBlock:fund?.height,spendBlock:spend?.height};
+}
+/* What a quantum computer would and would not open in this swap. Same map as docs/quantum.md and the MCP `quantum` tool. */
+function quantumSide(e,info){
+  const q=$('quantum'); const NULL='11111111111111111111111111111111'; const now=Math.floor(Date.now()/1000);
+  const exposed=info&&info.fundTime?((info.spendTime||now)-info.fundTime):null;
+  const fmt=s=>s<90?s+' s':s<7200?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h';
+  const rows=`
+    <span>the lock</span><b class="ok">holds · sha256 over 32 random bytes · 2^128 even under Grover · no curve underneath</b>
+    <span>atomicity</span><b class="ok">holds · one secret opens both sides, or neither does · timelocks are consensus rules</b>
+    <span>maker keys</span><b>on a curve · ed25519 on Solana, secp256k1 on ${e.CH} · public in the escrow since ${dt(e.createdAt)}</b>
+    <span>taker keys</span><b>${e.taker===NULL?'— not accepted yet, nothing public':'on a curve · public in the escrow since '+dt(e.acceptedAt)}</b>
+    <span>key path</span><b>${!info?'— no HTLC yet':info.keyPath?'open · P2TR puts the output key on chain from funding; the NUMS internal key is held by nobody today, Shor could derive it':'none · P2SH keeps the script behind HASH160 until the spend; keys appear only in the spending input'}</b>
+    <span>coins exposed</span><b>${exposed==null?'— not funded yet':fmt(exposed)+(info.spendTime?' · from funding (block '+info.fundBlock+') to '+(info.spent?'spend':'now')+' (block '+info.spendBlock+')':' · still in the HTLC')}</b>
+    <span>verdict</span><b>${!info?'the lock is quantum resistant; the keys are not, like every chain':info.keyPath?'a large quantum computer could spend the key path while funded. Short windows and fresh keys keep that to minutes; a P2WSH leg is the next step':'a large quantum computer would need to derive the maker key and outbid the claim in the seconds before its block'}</b>
+    <span>read more</span><b><a href="https://github.com/AtomicRune/atomicrune/blob/main/docs/quantum.md" target="_blank" rel="noopener">docs/quantum.md</a> · the MCP tool <code class="m">quantum</code> gives the same report</b>`;
+  q.innerHTML='<div class="sec">Quantum exposure · what a quantum computer would and would not open here</div><div class="k">'+rows+'</div>';
 }
 $('go').onclick=run; document.addEventListener('keydown',e=>{if(e.key==='Enter')run()});
 const q=new URLSearchParams(location.search); if(q.get('escrow')){$('esc').value=q.get('escrow'); if(q.get('secret'))$('sec').value=q.get('secret'); run();}
