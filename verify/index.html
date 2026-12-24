@@ -3,22 +3,24 @@
 <title>Verify a swap · AtomicRune</title>
 <meta name="description" content="Paste an escrow address. Your browser reads the escrow from Solana, rebuilds the Bitcoin HTLC address, reads both chains and checks the secret. No server.">
 <link rel="icon" type="image/png" sizes="64x64" href="/brand/mark-coin-64.png">
+<script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
 <style>
 @font-face{font-family:Manrope;src:url(/fonts/manrope-var.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:"Spline Sans Mono";src:url(/fonts/spline-sans-mono-var.woff2) format("woff2");font-weight:300 700;font-display:swap}
-:root{--paper:#F2F1EE;--ink:#0B0A09;--amber:#F0780A;--ash:#6B6660;--line:#DDD9D2;--mono:"Spline Sans Mono",ui-monospace,monospace}
+:root{--paper:#F2F1EE;--ink:#0B0A09;--amber:#F0780A;--ash:#6B6660;--line:#DDD9D2;--card:#fff;--soft:#4A4640;--hover:#2E2B27;--hair:#DDD9D2;--mono:"Spline Sans Mono",ui-monospace,monospace}
+html[data-theme=dark]{--paper:#0B0A09;--ink:#F2F1EE;--ash:#9A948C;--line:#2A2724;--card:#141311;--soft:#B8B2A8;--hover:#DAD7D1;--hair:#2A2724;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit}.m{font-family:var(--mono)}
 .wrap{max-width:860px;margin:0 auto;padding:40px 24px 80px}
 .nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}.nav a.b{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.1em;text-decoration:none;font-size:15px}.nav img{width:32px;height:32px}
 .nav .r{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
 h1{font-size:44px;line-height:1.05;letter-spacing:-.04em;margin:0 0 14px;font-weight:600}h1 em{font-style:normal;color:var(--amber)}
-.lede{font-size:18px;line-height:1.55;color:#4A4640;margin:0 0 32px;max-width:640px}
+.lede{font-size:18px;line-height:1.55;color:var(--soft);margin:0 0 32px;max-width:640px}
 label{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:0 0 8px}
-input{width:100%;font:15px var(--mono);padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none}input:focus{border-color:var(--amber)}
+input{width:100%;font:15px var(--mono);padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);outline:none}input:focus{border-color:var(--amber)}
 .row{margin-bottom:20px}
-button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:var(--paper);border:0;border-radius:999px;padding:14px 24px;cursor:pointer}button:hover{background:#2E2B27}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 26px;margin-top:28px;display:none}
+button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:var(--paper);border:0;border-radius:999px;padding:14px 24px;cursor:pointer}button:hover{background:var(--hover)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px 26px;margin-top:28px;display:none}
 .card.on{display:block}
 .k{display:grid;grid-template-columns:150px 1fr;gap:10px 16px;font-family:var(--mono);font-size:13.5px;line-height:1.7;word-break:break-all}
 .k span{color:var(--ash);text-transform:uppercase;letter-spacing:.1em;font-size:11.5px;padding-top:3px}
@@ -26,10 +28,11 @@ button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:va
 .bad{display:inline-block;background:#F3E3E0;border:1px solid #D9A39A;border-radius:8px;padding:2px 8px}
 .sec{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin:22px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
 .verdict{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 18px}.verdict.good{color:var(--amber)}
-.how{margin-top:40px;font-size:14.5px;line-height:1.6;color:#4A4640;border-top:1px solid var(--line);padding-top:24px}
-.how code{font-family:var(--mono);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
-</style></head><body><div class="wrap">
-<div class="nav"><a class="b" href="/"><img src="/brand/mark-coin.svg" alt="">ATOMICRUNE</a><span class="r">verify · both chains · runs in your browser</span></div>
+.how{margin-top:40px;font-size:14.5px;line-height:1.6;color:var(--soft);border-top:1px solid var(--line);padding-top:24px}
+.how code{font-family:var(--mono);font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.nav .rr{display:flex;align-items:center;gap:16px}
+</style><link rel="stylesheet" href="/theme.css"></head><body><div class="wrap">
+<div class="nav"><a class="b" href="/"><img src="/brand/mark-coin.svg" alt="">ATOMICRUNE</a><div class="rr"><span class="r">verify · both chains · runs in your browser</span><button class="theme-btn" type="button" aria-label="Switch to night mode"></button></div></div>
 <h1>Verify a swap <em>yourself.</em></h1>
 <p class="lede">Paste an escrow address. Your browser reads the account straight from Solana, rebuilds the Bitcoin HTLC address from the four values stored in it, reads that address on Bitcoin and shows the hash, the state and, once claimed, the secret on both chains. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
 <div class="row"><label for="esc">Escrow address (Solana)</label><input id="esc" placeholder="Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht" spellcheck="false"></div>
@@ -39,6 +42,7 @@ button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:va
 <div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>; the Bitcoin address is rebuilt with <code>btc-htlc.js</code> (same Taproot tree as the app) and read from mempool.space; the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
 </div>
 <script src="/verify/htlc.js"></script>
+<script src="/theme.js"></script>
 <script>
 const RPC='https://solana-rpc.publicnode.com', PROGRAM='5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U';
 const $=id=>document.getElementById(id); const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
