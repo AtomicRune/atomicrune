@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // AtomicRune MCP server: gives an agent the protocol as tools. Read-only, no keys, no API keys.
 // Plain JSON-RPC 2.0 over stdio (one JSON object per line), no SDK. Works with Claude Desktop, Claude Code, Cursor
-// or any MCP client. Every tool reads the chains directly: Solana RPC, mempool.space, Zcash Explorer.
+// or any MCP client. Every tool reads the chains directly: Solana RPC, mempool.space, Zcash Explorer, a Monero node.
 import { createInterface } from 'node:readline';
 import { Connection, PublicKey, bitcoin, ecc } from '../swap/client/libs.js';
 import { decodeEscrow, listEscrows, PROGRAM_ID, sha256hex } from '../swap/client/solana-swap.js';
 import { makeHtlc, preimageFromClaimTx } from '../swap/client/btc-htlc.js';
 import { makeZecHtlc, locktimeFor, chainOfNonce, preimageFromZecRaw, nonceFor } from '../swap/client/zec-htlc.js';
 import * as zec from '../swap/client/zec-net.js';
+import { decodeEscrow as decodeXmrEscrow, listEscrows as listXmrEscrows, XMR_PROGRAM_ID } from '../swap/client/solana-xmr.js';
+import * as xmr from '../swap/client/xmr.js';
+import * as xmrNet from '../swap/client/xmr-net.js';
 
 bitcoin.initEccLib(ecc);
 const RPC = process.env.SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
@@ -80,6 +83,7 @@ const tools = {
       chains: { btc: { script: 'Taproot P2TR, claim leaf OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG, refund leaf <n> OP_CHECKSEQUENCEVERIFY OP_DROP <taker> OP_CHECKSIG, NUMS internal key' },
                 zec: { script: 'P2SH on the transparent pool (t3), OP_IF OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG OP_ELSE <locktime> OP_CHECKLOCKTIMEVERIFY OP_DROP <taker> OP_CHECKSIG OP_ENDIF, locktime = acceptedAt + blocks × 600 s' } },
       chainByte: 'the top byte of the escrow nonce: 0 Bitcoin, 1 Zcash',
+      monero: { program: XMR_PROGRAM_ID.toBase58(), status: 'in development, devnet', lock: 'no hash: the escrow stores two ed25519 points K_m and K_t. The taker pays XMR to the address whose spend key is k_m + k_t. claim must reveal k_t (maker then sweeps the XMR), refund after expiry must reveal k_m (taker sweeps it back). Monero runs no script.', tool: 'xmr', doc: 'docs/monero.md' },
       instructions: ['lock', 'accept', 'claim', 'refund'], expiryBounds: '30 minutes to 14 days',
       rule: "the taker's refund on BTC/ZEC must open before the maker's Solana expiry, with margin on each side",
       links: { site: 'https://www.atomicrune.com', app: 'https://www.atomicrune.com/app', verify: 'https://www.atomicrune.com/verify', code: 'https://github.com/AtomicRune/atomicrune', feed: FEED },
@@ -142,11 +146,38 @@ const tools = {
     run: async ({ chain = 'btc' } = {}) => { const { randomBytes } = await import('node:crypto'); const s = randomBytes(32).toString('hex'); return { secret: s, hash: sha256hex(s), chain, nonce: nonceFor(chain).toString(), note: 'lock with this hash and nonce; reveal the secret only when you claim the other side' }; },
   },
   chains: {
-    description: 'Live tips and fee hints of the three chains: Solana slot, Bitcoin height and recommended sat/vB, Zcash height and active network upgrade. Useful before picking expiries and refund blocks.',
+    description: 'Live tips and fee hints: Solana slot, Bitcoin height and recommended sat/vB, Zcash height and active network upgrade, Monero height. Useful before picking expiries and refund blocks.',
     input: { type: 'object', properties: {} },
     run: async () => {
-      const [slot, btcH, fees, z] = await Promise.all([conn.getSlot().catch(() => null), mempool('/blocks/tip/height'), mempool('/v1/fees/recommended'), zec.currentBranchId().catch(() => null)]);
-      return { solana: { slot, rpc: RPC }, bitcoin: { height: btcH, feesSatPerVb: fees }, zcash: { height: z?.height ?? null, upgrade: z?.name ?? null, branchId: z ? '0x' + z.branchId.toString(16) : null, explorer: zec.EXPLORER } };
+      const [slot, btcH, fees, z, m] = await Promise.all([conn.getSlot().catch(() => null), mempool('/blocks/tip/height'), mempool('/v1/fees/recommended'), zec.currentBranchId().catch(() => null), xmrNet.info().catch(() => null)]);
+      return { solana: { slot, rpc: RPC }, bitcoin: { height: btcH, feesSatPerVb: fees }, zcash: { height: z?.height ?? null, upgrade: z?.name ?? null, branchId: z ? '0x' + z.branchId.toString(16) : null, explorer: zec.EXPLORER }, monero: { height: m?.height ?? null, node: m?.node ?? null, note: 'no address explorer: balances are private by design' } };
+    },
+  },
+  xmr: {
+    description: 'The Monero leg (in development, program on devnet). Without arguments: how it works. With an escrow address of the XMR program: the escrow decoded, the swap address on Monero rebuilt from the two on-chain points (spend key K_m + K_t, shared view key), which scalar has been revealed and who can therefore sweep the XMR. With makerPoint and takerPoint: the address computed locally, to check one before paying it. Monero has no explorer: this never reads a Monero balance.',
+    input: { type: 'object', properties: { address: { type: 'string', description: 'escrow account of the XMR program (base58)' }, makerPoint: { type: 'string', description: 'K_m, 32 bytes hex' }, takerPoint: { type: 'string', description: 'K_t, 32 bytes hex' }, net: { type: 'string', enum: ['mainnet', 'stagenet', 'testnet'], description: 'Monero network for a local address computation (default mainnet)' }, rpc: { type: 'string', description: 'Solana RPC to read the escrow from (default: devnet while the program is in development)' } } },
+    run: async ({ address, makerPoint, takerPoint, net = 'mainnet', rpc } = {}) => {
+      const how = {
+        program: XMR_PROGRAM_ID.toBase58(), status: 'in development: devnet now, mainnet after the stagenet run', beside: PROGRAM_ID.toBase58() + ' (untouched)',
+        idea: 'Monero has no script, so the lock lives on Solana. The escrow stores K_m = k_m·G and K_t = k_t·G on ed25519, the curve Monero signs with. The taker pays XMR to the standard address whose spend key is K_m + K_t and whose view key both sides derive from the two points. claim releases the tokens only against k_t (checked by the curve25519 syscall: k_t·G == K_t), so the maker then holds k_m + k_t and sweeps. refund after expiry releases them only against k_m, so the taker holds both halves and sweeps back. Exactly one scalar ever becomes public.',
+        steps: ['maker: lock(amount, K_m, expiry, want_piconero, xmr_net)', 'taker: accept(K_t), then pays XMR to the swap address', 'taker: claim(k_t) takes the tokens', 'maker: restores any Monero wallet from spend key k_m + k_t and the shared view key, sweeps', 'or, after expiry: maker refund(k_m), taker restores the wallet with k_m + k_t and sweeps back'],
+        honest: ['not post-quantum: this leg rests on the discrete log of ed25519, not on a hash', 'the swap address is watchable by anyone who reads the escrow: the view key derives from the two public points. The payer\'s other funds stay private through Monero\'s own ring signatures', 'no public explorer on Monero: the receipt is the Solana side plus a transaction key the payer can publish'],
+        doc: 'https://github.com/AtomicRune/atomicrune/blob/main/docs/monero.md',
+      };
+      if (makerPoint && takerPoint) { const a = xmr.swapAddress(hex32(makerPoint, 'makerPoint'), hex32(takerPoint, 'takerPoint'), net); return { ...a, note: 'computed locally from the two points; pay only if it matches the escrow' }; }
+      if (!address) return how;
+      let pk; try { pk = new PublicKey(address); } catch { throw new Error('not a Solana address'); }
+      const c2 = rpc || process.env.SOLANA_RPC ? new Connection(rpc || RPC, 'confirmed') : new Connection('https://api.devnet.solana.com', 'confirmed');
+      const info = await c2.getAccountInfo(pk); if (!info) throw new Error('no account at ' + address + ' on ' + (rpc || (process.env.SOLANA_RPC ? RPC : 'devnet')));
+      if (!info.owner.equals(XMR_PROGRAM_ID)) throw new Error('account is not an AtomicRune XMR escrow (owner ' + info.owner.toBase58() + ')');
+      const e = decodeXmrEscrow(info.data); const taker = e.taker.toBase58() === NULL ? null : e.taker.toBase58();
+      const out = { escrow: address, program: XMR_PROGRAM_ID.toBase58(), status: e.statusText, maker: e.maker.toBase58(), taker, mint: e.mint.toBase58(), amount: e.amount.toString(),
+        wantXmr: (Number(e.wantPiconero) / 1e12).toString(), wantPiconero: e.wantPiconero.toString(), net: e.net, makerPoint: e.makerPoint, takerPoint: e.takerPoint === ZERO ? null : e.takerPoint,
+        createdAt: iso(e.createdAt), acceptedAt: Number(e.acceptedAt) ? iso(e.acceptedAt) : null, expiry: iso(e.expiry), nonce: e.nonce.toString(), monero: null, revealed: null, sweep: null };
+      if (out.takerPoint) { const a = xmr.swapAddress(e.makerPoint, e.takerPoint, e.xmrNet); out.monero = { address: a.address, spendPoint: a.spendPoint, viewPoint: a.viewPoint, viewSecret: a.viewSecret, note: 'anyone who reads the escrow can watch this address; only k_m + k_t can spend it' }; }
+      if (e.takerScalar !== ZERO) { out.revealed = { which: 'k_t', scalar: e.takerScalar, by: 'claim' }; out.sweep = 'the maker: spend key = k_m + k_t, view key as above, restore any Monero wallet from keys'; }
+      if (e.makerScalar !== ZERO) { out.revealed = { which: 'k_m', scalar: e.makerScalar, by: 'refund' }; out.sweep = 'the taker: spend key = k_m + k_t, view key as above, restore any Monero wallet from keys'; }
+      return out;
     },
   },
   quantum: {

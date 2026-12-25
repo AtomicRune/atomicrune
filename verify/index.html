@@ -34,17 +34,18 @@ button{font:600 14px Manrope;letter-spacing:.04em;background:var(--ink);color:va
 </style><link rel="stylesheet" href="/theme.css"></head><body><div class="wrap">
 <div class="nav"><a class="b" href="/"><img src="/brand/mark-coin.svg" alt="">ATOMICRUNE</a><div class="rr"><span class="r">verify · both chains · runs in your browser</span><button class="theme-btn" type="button" aria-label="Switch to night mode"></button></div></div>
 <h1>Verify a swap <em>yourself.</em></h1>
-<p class="lede">Paste an escrow address. Your browser reads the account straight from Solana, rebuilds the Bitcoin or Zcash HTLC address from the values stored in it, reads that address on its chain and shows the hash, the state and, once claimed, the secret on both chains. Then it says what a quantum computer would and would not open in this swap. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
+<p class="lede">Paste an escrow address. Your browser reads the account straight from Solana, rebuilds the Bitcoin or Zcash HTLC address (or the Monero swap address) from the values stored in it, reads that address on its chain and shows the hash, the state and, once claimed, the secret on both chains. Then it says what a quantum computer would and would not open in this swap. Paste any secret to check it against the hash. No server, nothing leaves this page.</p>
 <div class="row"><label for="esc">Escrow address (Solana)</label><input id="esc" placeholder="Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht" spellcheck="false"></div>
 <div class="row"><label for="sec">Secret to test (32 bytes, hex) · optional</label><input id="sec" placeholder="paste the preimage from a Bitcoin claim witness, or leave empty" spellcheck="false"></div>
 <button id="go">Read the escrow</button>
 <div class="card" id="out"></div>
-<div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>; the Bitcoin address is rebuilt with <code>btc-htlc.js</code> (same Taproot tree as the app) and read from mempool.space; a Zcash address is rebuilt with <code>zec-htlc.js</code> (P2SH, locktime = accepted + blocks × 600 s) and read from the Zcash Explorer; the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
+<div class="how">How it works: the escrow account is read with a public RPC call (<code>getAccountInfo</code>), decoded in the page with the layout from <code>lib.rs</code>; the Bitcoin address is rebuilt with <code>btc-htlc.js</code> (same Taproot tree as the app) and read from mempool.space; a Zcash address is rebuilt with <code>zec-htlc.js</code> (P2SH, locktime = accepted + blocks × 600 s) and read from the Zcash Explorer; a Monero swap address is rebuilt with <code>xmr.js</code> from the two points of an XMR-program escrow (spend key K_m + K_t, shared view key) and nothing is read from Monero; the secret is hashed with <code>crypto.subtle.digest("SHA-256")</code>. The same check the program runs: <code>sha256(preimage) == escrow.hash</code>. Source on <a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a>.</div>
 </div>
 <script src="/verify/htlc.js"></script>
 <script src="/theme.js"></script>
 <script>
-const RPC='https://solana-rpc.publicnode.com', PROGRAM='5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U';
+const RPC='https://solana-rpc.publicnode.com', DEVNET='https://api.devnet.solana.com', PROGRAM='5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U', XMR_PROGRAM='3qAdMKWuvbj7X4BbaP56Y5Px572yF71jgf8B9SAzkS4V';
+const QS=new URLSearchParams(location.search); const RPCS=QS.get('rpc')?[[QS.get('rpc'),'custom']]:[[RPC,'mainnet'],[DEVNET,'devnet']];
 const $=id=>document.getElementById(id); const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
 const A='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58(b){let n=0n;for(const x of b)n=n*256n+BigInt(x);let s='';while(n>0n){s=A[Number(n%58n)]+s;n/=58n}for(const x of b){if(x!==0)break;s='1'+s}return s}
@@ -52,11 +53,13 @@ async function sha256(h){const d=await crypto.subtle.digest('SHA-256',Uint8Array
 async function run(){
   const esc=$('esc').value.trim(), sec=$('sec').value.trim().toLowerCase().replace(/^0x/,''); const out=$('out'); out.className='card on'; out.innerHTML='Reading…';
   try{
-    const r=await fetch(RPC,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[esc,{encoding:'base64'}]})}).then(r=>r.json());
-    const v=r.result?.value; if(!v) throw new Error('No account at that address on mainnet.');
-    if(v.owner!==PROGRAM) throw new Error('That account is not owned by the AtomicRune program ('+v.owner+').');
+    let v=null, net='mainnet';
+    for(const [url,name] of RPCS){ const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[esc,{encoding:'base64'}]})}).then(r=>r.json()).catch(()=>null); if(r?.result?.value){ v=r.result.value; net=name; break; } }
+    if(!v) throw new Error('No account at that address on mainnet or devnet.');
     const d=Uint8Array.from(atob(v.data[0]),c=>c.charCodeAt(0)); const dv=new DataView(d.buffer);
     const pk=o=>b58(d.subarray(o,o+32)), h=o=>hex(d.subarray(o,o+32)), u64=o=>dv.getBigUint64(o,true), i64=o=>dv.getBigInt64(o,true);
+    if(v.owner===XMR_PROGRAM){ return moneroView(esc,net,{maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),makerPoint:h(144),takerPoint:h(176),makerScalar:h(208),takerScalar:h(240),expiry:Number(i64(272)),createdAt:Number(i64(280)),acceptedAt:Number(i64(288)),wantPiconero:u64(296),nonce:u64(304),xmrNet:d[312],status:d[313]}); }
+    if(v.owner!==PROGRAM) throw new Error('That account is not owned by an AtomicRune program ('+v.owner+').');
     const e={maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),hash:h(144),preimage:h(176),expiry:Number(i64(208)),createdAt:Number(i64(216)),wantSats:u64(224),btcXonly:h(232),csv:dv.getUint16(264,true),nonce:u64(266),status:d[274],takerBtcXonly:h(276),acceptedAt:Number(i64(308))}; e.chain=window.ATOMICRUNE_HTLC.chainOfNonce(e.nonce); e.CH=e.chain==='zec'?'Zcash':'Bitcoin';
     const st=['open','claimed','refunded','accepted'][e.status]||'unknown'; const ZERO='0'.repeat(64);
     let verdict='', rows='';
@@ -86,6 +89,44 @@ async function run(){
     const info=e.chain==='zec'?await zcashSide(e):await bitcoinSide(e);
     quantumSide(e,info);
   }catch(err){ out.innerHTML='<p class="verdict">'+err.message+'</p>'; }
+}
+function moneroView(esc,net,e){
+  const out=$('out'); const ZERO='0'.repeat(64), NULL='11111111111111111111111111111111'; const st=['open','claimed','refunded','accepted'][e.status]||'unknown';
+  const xnet=['mainnet','stagenet','testnet'][e.xmrNet]||'?'; const accepted=e.takerPoint!==ZERO;
+  let a=null; if(accepted){ try{ a=window.ATOMICRUNE_HTLC.xmrSwapAddress(e.makerPoint,e.takerPoint,e.xmrNet); }catch(err){ a={error:err.message}; } }
+  const revealed=e.takerScalar!==ZERO?{which:'k_t',scalar:e.takerScalar,by:'claim',who:'the maker'}:e.makerScalar!==ZERO?{which:'k_m',scalar:e.makerScalar,by:'refund',who:'the taker'}:null;
+  let check='';
+  if(revealed){ const okp=window.ATOMICRUNE_HTLC.xmrScalarToPoint(revealed.scalar)===(revealed.which==='k_t'?e.takerPoint:e.makerPoint); check=`<span>scalar check</span><b class="${okp?'ok':'bad'}">${okp?'passes':'FAILS'} · ${revealed.which}·G ${okp?'==':'!='} ${revealed.which==='k_t'?'taker point':'maker point'} · recomputed in this page</b>`; }
+  const verdict=st==='claimed'?'Claimed: k_t is on chain, the maker holds k_m + k_t and can sweep the XMR.':st==='refunded'?'Refunded: k_m is on chain, the taker holds k_m + k_t and can sweep the XMR back.':st==='accepted'?'Accepted: the swap address is fixed by chain data. Waiting for the XMR and the claim.':st==='open'?'Open: waiting for a taker to accept with its point.':'';
+  out.innerHTML=`<p class="verdict">${verdict}</p><div class="sec">Escrow on Solana (${net}) · Monero leg, program ${XMR_PROGRAM.slice(0,4)}…${XMR_PROGRAM.slice(-4)}</div><div class="k">
+      <span>status</span><b>${st}</b>
+      <span>taker pays on</span><b>Monero · no script there: the lock is two ed25519 points in this escrow</b>
+      <span>maker</span><b>${e.maker}</b>
+      <span>taker</span><b>${e.taker===NULL?'—':e.taker}</b>
+      <span>mint</span><b>${e.mint}</b>
+      <span>amount</span><b>${e.amount.toString()} base units</b>
+      <span>wants</span><b>${(Number(e.wantPiconero)/1e12).toString()} XMR (${xnet})</b>
+      <span>maker point</span><b>K_m = ${e.makerPoint}</b>
+      <span>taker point</span><b>${accepted?'K_t = '+e.takerPoint:'—'}</b>
+      <span>created</span><b>${dt(e.createdAt)}</b>
+      <span>accepted</span><b>${e.acceptedAt?dt(e.acceptedAt):'—'}</b>
+      <span>expiry</span><b>${dt(e.expiry)}</b>
+      <span>explorer</span><b><a href="https://solscan.io/account/${esc}${net==='devnet'?'?cluster=devnet':''}" target="_blank" rel="noopener">solscan.io/account/${esc.slice(0,8)}…</a></b>
+    </div>
+    <div class="sec">Monero side · rebuilt from the two points, nothing read from Monero</div><div class="k">
+      <span>swap address</span><b>${!accepted?'— fixed once a taker accepts':a.error?'could not rebuild: '+a.error:a.address}</b>
+      <span>spend key</span><b>${accepted&&!a.error?'K_m + K_t = '+a.spendPoint+' · private half k_m + k_t, held by nobody until a reveal':'—'}</b>
+      <span>view key</span><b>${accepted&&!a.error?a.viewSecret+' · derived from the two points, so anyone who reads this escrow can watch the address':'—'}</b>
+      <span>revealed</span><b>${revealed?revealed.which+' = '+revealed.scalar+' · by '+revealed.by:'— nothing yet'}</b>
+      ${check}
+      <span>who can sweep</span><b>${revealed?revealed.who+' · restore any Monero wallet from spend key k_m + k_t and the view key above':'nobody · exactly one scalar will become public, on claim or on refund'}</b>
+      <span>explorer</span><b>none · Monero has no address pages; the receipt is this escrow plus a tx id and tx key the payer can publish</b>
+    </div>
+    <div class="sec">Quantum exposure</div><div class="k">
+      <span>the lock</span><b class="bad">not resistant · this leg rests on the discrete log of ed25519, not on a hash · Shor would derive k_m and k_t from the points</b>
+      <span>atomicity</span><b class="ok">holds · the only way to take the tokens is to put the other party's missing half on chain</b>
+      <span>read more</span><b><a href="https://github.com/AtomicRune/atomicrune/blob/main/docs/monero.md" target="_blank" rel="noopener">docs/monero.md</a> · the MCP tool <code class="m">xmr</code> gives the same report</b>
+    </div>`;
 }
 async function bitcoinSide(e){
   const b=$('btc'); const ZERO='0'.repeat(64);
@@ -145,5 +186,5 @@ function quantumSide(e,info){
   q.innerHTML='<div class="sec">Quantum exposure · what a quantum computer would and would not open here</div><div class="k">'+rows+'</div>';
 }
 $('go').onclick=run; document.addEventListener('keydown',e=>{if(e.key==='Enter')run()});
-const q=new URLSearchParams(location.search); if(q.get('escrow')){$('esc').value=q.get('escrow'); if(q.get('secret'))$('sec').value=q.get('secret'); run();}
+if(QS.get('escrow')){$('esc').value=QS.get('escrow'); if(QS.get('secret'))$('sec').value=QS.get('secret'); run();}
 </script></body></html>

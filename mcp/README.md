@@ -2,7 +2,7 @@
 
 Gives an AI agent the protocol as tools. The agent reads the open offers, decodes any escrow, rebuilds the address the taker has to pay on Bitcoin or Zcash from the on-chain data, and verifies a finished swap end to end: funding, claim, and the secret checked against the hash on both chains.
 
-Read-only. No keys, no API keys, no accounts. Every answer is read straight from Solana RPC, mempool.space and the Zcash Explorer, the same sources the [verify page](https://www.atomicrune.com/verify) uses. Plain JSON-RPC over stdio, no SDK: `server.js` is one file.
+Read-only. No keys, no API keys, no accounts. Every answer is read straight from Solana RPC, mempool.space, the Zcash Explorer and a public Monero node, the same sources the [verify page](https://www.atomicrune.com/verify) uses. Plain JSON-RPC over stdio, no SDK: `server.js` is one file.
 
 ## Install
 
@@ -25,7 +25,7 @@ Claude Desktop (`claude_desktop_config.json`), Claude Code (`.mcp.json`) or Curs
 }
 ```
 
-Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com`), `ZEC_EXPLORER`, `ATOMICRUNE_FEED`.
+Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com`), `ZEC_EXPLORER`, `ATOMICRUNE_FEED`, `XMR_NODE`.
 
 ## Tools
 
@@ -38,6 +38,7 @@ Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com
 | `htlc_address` | the address for a hash, two keys and a refund delay, computed locally. Check an address before paying it | nothing |
 | `secret` | a fresh secret, its hash and a nonce for BTC or ZEC, for a maker about to lock. Returned to the caller only, never stored | nothing |
 | `chains` | Solana slot, Bitcoin height and fee hints, Zcash height and active upgrade | all three |
+| `xmr` | the Monero leg (in development): how it works; an XMR-program escrow decoded with the swap address rebuilt from its two points, the revealed scalar and who can sweep; or an address computed locally from two points | nothing, or Solana devnet |
 | `quantum` | post-quantum posture: what a quantum computer would break here and what it would not. With an address: that swap's live exposure, keys public since when, key path or not, seconds the coins sat in the HTLC | nothing, or Solana + Bitcoin or Zcash |
 
 ## What an agent can do with it
@@ -46,6 +47,7 @@ Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com
 - Check that the address a counterparty sent matches the escrow it claims to belong to: `escrow` gives the rebuilt address, `htlc_address` recomputes it from parameters.
 - Watch the book: `offers` with `status: "open"`.
 - Ask the uncomfortable question: `quantum` with an escrow address says which keys were exposed, since when, and for how long the coins sat. See `docs/quantum.md`.
+- Check a Monero swap address before paying it: `xmr` with the escrow address, or with the two points.
 - Prepare a lock: `secret` for the hash and nonce, `chains` for expiries and fees. Signing stays in the agent's own wallet; this server never holds a key.
 
 ## Example

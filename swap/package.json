@@ -6,6 +6,7 @@
     "test": "node tests/swap.test.mjs",
     "test:zec": "node tests/zec.test.mjs",
     "test:devnet": "node tests/swap.test.mjs --devnet",
+    "test:xmr": "node tests/xmr.test.mjs",
     "verify": "node scripts/verify.mjs",
     "build:verify": "esbuild app/verify-entry.js --bundle --format=iife --platform=browser --minify --inject:./app/shim.js --alias:node:crypto=./app/crypto-shim.js --outfile=../verify/htlc.js"
   },

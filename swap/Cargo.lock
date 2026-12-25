@@ -281,6 +281,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "atomicrune_xmr"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "solana-curve25519",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

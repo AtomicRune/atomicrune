@@ -22,6 +22,7 @@ maker (has Runes, wants BTC)                      taker (has BTC, wants Runes)
 - `app/verify-entry.js` the Bitcoin half of `../verify/index.html`, bundled to `../verify/htlc.js` (`npm run build:verify`).
 - `scripts/zec.mjs address|status|claim|refund <escrow>` the Zcash leg from the terminal, through Blockchair (read utxos, broadcast). `--send` to broadcast, dry run otherwise.
 - `tests/zec.test.mjs` ZIP-244 txid and signature digests against the official vectors, address encoding against mainnet samples, claim and refund built and verified.
+- `programs/atomicrune_xmr` the Monero leg: a separate, smaller program (point lock instead of hash lock). `client/xmr.js` Monero keys and addresses (keccak, base58, ed25519, checked against Monero's own test vectors), `client/solana-xmr.js` its instructions, `client/xmr-net.js` a public node, `tests/xmr.test.mjs` the end-to-end on a local validator. See `../docs/monero.md`.
 - `tests/swap.test.mjs` offline Bitcoin tests, and the devnet end-to-end (`--devnet`): lock, wrong preimage rejected, claim, refund guard, expiry guard, listing.
 
 ## Build and deploy
@@ -33,6 +34,11 @@ solana program deploy target/deploy/atomicrune_swap.so --program-id target/deplo
 npm test                 # Bitcoin HTLC, offline
 npm run test:zec         # Zcash HTLC, offline, official ZIP-244 vectors
 npm run test:devnet      # full flow on devnet (needs a funded deployer keypair)
+
+# Monero leg (separate program, in development)
+cargo build-sbf --manifest-path programs/atomicrune_xmr/Cargo.toml
+solana-test-validator --reset --bpf-program 3qAdMKWuvbj7X4BbaP56Y5Px572yF71jgf8B9SAzkS4V target/deploy/atomicrune_xmr.so
+npm run test:xmr         # lock, accept, claim with k_t, every rejection; add --short-lock on a build with --features short-lock for the refund path
 npx esbuild app/main.js --bundle --format=iife --platform=browser --minify --inject:./app/shim.js --alias:node:crypto=./app/crypto-shim.js --outfile=../app/swap.js
 ```
 

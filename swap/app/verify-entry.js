@@ -1,9 +1,10 @@
-// Bitcoin and Zcash sides of the /verify page: rebuilds the Taproot HTLC address from the four values stored in the escrow
+// Bitcoin, Zcash and Monero sides of the /verify page: rebuilds the Taproot HTLC address from the four values stored in the escrow
 // (hash, maker key, taker key, csv blocks). Bundled with esbuild to ../verify/htlc.js. Pure computation, no network.
 import * as bitcoin from 'bitcoinjs-lib';
 import * as ecc from '@bitcoinerlab/secp256k1';
 import { makeHtlc, preimageFromClaimTx } from '../client/btc-htlc.js';
 import { makeZecHtlc, preimageFromZecRaw, locktimeFor, chainOfNonce } from '../client/zec-htlc.js';
+import { swapAddress as xmrSwapAddress, scalarToPoint, addScalars } from '../client/xmr.js';
 bitcoin.initEccLib(ecc);
 window.ATOMICRUNE_HTLC = {
   address: (hashHex, makerXonlyHex, takerXonlyHex, csvBlocks) =>
@@ -12,4 +13,6 @@ window.ATOMICRUNE_HTLC = {
   // Zcash side: P2SH HTLC on the transparent pool, locktime = acceptedAt + blocks × 600 s
   zecAddress: (hashHex, makerXonlyHex, takerXonlyHex, locktime) => makeZecHtlc({ hashHex, makerXonlyHex, takerXonlyHex, locktime }).address,
   zecPreimageFromRaw: preimageFromZecRaw, zecLocktime: locktimeFor, chainOfNonce,
+  // Monero leg: the swap address from the two points stored in an XMR-program escrow (spend key K_m + K_t, shared view key)
+  xmrSwapAddress, xmrScalarToPoint: scalarToPoint, xmrAddScalars: addScalars,
 };
