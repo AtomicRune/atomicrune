@@ -38,7 +38,7 @@ Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com
 | `htlc_address` | the address for a hash, two keys and a refund delay, computed locally. Check an address before paying it | nothing |
 | `secret` | a fresh secret, its hash and a nonce for BTC or ZEC, for a maker about to lock. Returned to the caller only, never stored | nothing |
 | `chains` | Solana slot, Bitcoin height and fee hints, Zcash height and active upgrade | all three |
-| `xmr` | the Monero leg (in development): how it works; an XMR-program escrow decoded with the swap address rebuilt from its two points, the revealed scalar and who can sweep; or an address computed locally from two points | nothing, or Solana devnet |
+| `xmr` | the Monero leg: how it works; an XMR-program escrow decoded with the swap address rebuilt from its two points, the revealed scalar and who can sweep; or an address computed locally from two points | nothing, or Solana |
 | `quantum` | post-quantum posture: what a quantum computer would break here and what it would not. With an address: that swap's live exposure, keys public since when, key path or not, seconds the coins sat in the HTLC | nothing, or Solana + Bitcoin or Zcash |
 
 ## What an agent can do with it

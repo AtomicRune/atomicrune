@@ -1,6 +1,6 @@
 # The Monero leg
 
-Status: in development. Program `3qAdMKWuvbj7X4BbaP56Y5Px572yF71jgf8B9SAzkS4V` on devnet, tested end to end on a local validator. Mainnet after a stagenet run. The live program `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U` (BTC and ZEC) is not touched: this is a second, smaller program next to it, and one more option for the taker.
+Status: program `3qAdMKWuvbj7X4BbaP56Y5Px572yF71jgf8B9SAzkS4V` on **mainnet** since 25 December 2026 (deploy `5xvoq49cpKSqa28rz1gWSNTqP3SazBG8d7t8VkSTLQmGBcb7GbGH3eGzdeRbxeFqJ5foJr4hYcY8Kjo75zVbDjBb`), tested end to end on a local validator first. Upgrade authority burned the same day (`Authority: none`), like v1's. The live program `5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U` (BTC and ZEC) is not touched: this is a second, smaller program next to it, and one more option for the taker.
 
 ## Why not a hash lock
 
@@ -59,9 +59,26 @@ Monero never runs a line of code. No adaptor signatures, no multisig session, no
 - **No public explorer.** Monero has no address pages. The receipt of a swap is the Solana side (escrow, points, revealed scalar) plus, if the payer chooses, the transaction id and tx key, which prove a payment to an address to anyone who checks them against a node.
 - **Griefing costs the griefer.** A maker that locks behind a `K_m` it cannot open loses its own tokens (no refund without `k_m`). A taker that accepts and never pays only delays the maker until expiry.
 
-## First run, 25 December 2026 (stagenet)
+## Second run, 25 December 2026 (Solana mainnet, Monero stagenet)
 
-The whole loop, once, with worthless coins. Monero side on stagenet, Solana side on a local validator running the production build of the program (devnet deployment is next; every Solana step below is the same instruction the devnet run will use).
+The same loop on the real program on the real chain. Monero side still on stagenet: the coins are worthless, the receipts are public.
+
+| step | where | receipt |
+|---|---|---|
+| maker half | local | `K_m = 7b1281c87aa01f06ae8c23537140a7fc388ed751adec969e499c20000932b993` |
+| taker half | local | `K_t = 3c9a8e513f702e8f386cdecd579772a493a3e220bf8175b35eb3930a4cfdf6c7` |
+| swap address | derived | `54sST1LesvSWFrkTEmyRJFMwEjNgk5t6H77phv4rESQ8DMDKoHhpPdJELW7oCpCQY8D8MqsemMSyt8F79JAYF6oaVeyn64D` (stagenet), view key `8d0b7098515a15d7792ebc6a496c404affff7b3af98e9d221e9df15b5bed7706` |
+| XMR in | stagenet | tx `98c917f9887e3b7372750659f34a4c82228365f0e7435e7125dfd0ba09bb8ccd`, block 2 280 125, 0.1 XMR from the xmr-tw.org faucet |
+| lock | Solana mainnet | escrow `88iFqfqvVk8U3ugqLbjEkdg2iq6BCWAnL1XPVxx72kwj`, sig `3nwRbWTbcnDqdNTLaoCGibou6dE9vu9YvadPh8iFnP9iWZdoouYG1ssTRhqS9PMW7FkN8W3z43rU9vTF22qAx11d`, 100 000 000 base units of a test mint, wants 0.1 XMR |
+| accept | Solana mainnet | sig `2sDwv9mN4gXfgkhCXPR45n1FuviuYy9NkzFP5wYRsmsLVRbtfZ5wBNYbUVzqQWu1Fpws8WVpqkpghaiB7v5N7D6q`; the address rebuilt from chain data matched the one the faucet had paid |
+| claim | Solana mainnet | sig `4VWLFk7Q3U9iTUufC3q6CSLwWSy8HrE1FAVE6q8VLXrxoawveJg1zhcuEaAAX2nyz4m8vvk8yfjZHH6Pe2E8Yizx`, `k_t = 47d97cbab429afa8a7b5f47d8d1a2630204c06f20de6f488563a6e8d1be62c0d` on chain, tokens to the taker |
+| sweep | stagenet | the maker added its `k_m` to the `k_t` read from the mainnet escrow, restored a wallet from the two keys, and sent everything back to the faucet: tx `d7a5f1be356ede55215906144059add6a23304ec9f8530995780021e075794fb`, fee 0.00003044 XMR, tx key `d3f5b99c2f23bb925176d107c41b33e57036ae9b93f293caa162d23ebb27ac0f` |
+
+`atomicrune.com/verify?escrow=88iFqfqvVk8U3ugqLbjEkdg2iq6BCWAnL1XPVxx72kwj` reads the escrow and rebuilds the address in your browser. The program became immutable right after this claim.
+
+## First run, 25 December 2026 (stagenet, local validator)
+
+The whole loop, once, with worthless coins. Monero side on stagenet, Solana side on a local validator running the production build of the program.
 
 | step | where | receipt |
 |---|---|---|
@@ -76,8 +93,6 @@ The whole loop, once, with worthless coins. Monero side on stagenet, Solana side
 
 Check it yourself: any stagenet node returns both Monero transactions (`get_transactions`), the tx key proves the sweep paid the faucet's return address `54met3zKz82aisZhYYwKTPUJvCLfyDFuVRpcoM24DKabY2wfN63x1d5HWqr8QvzeY2a13ScJuVFQsbC5GgRBpTXfEEoPGgv`, and `swap/client/xmr.js` recomputes the swap address from the two points above. A wallet restored from spend key `k_m + k_t` and the view key shows the 0.1 XMR arriving and leaving; the wallet library (monero-ts) derived the same address from those keys on its own, which is an independent check of the address code.
 
-What the run did not show yet: the Solana receipts on a public cluster. That is the devnet deployment, next.
-
 ## Code
 
 - `swap/programs/atomicrune_xmr/src/lib.rs` the program, 4 instructions, one curve check.
@@ -89,6 +104,5 @@ What the run did not show yet: the Solana receipts on a public cluster. That is 
 
 ## Next
 
-- The same run on devnet, so the Solana receipts are public too.
-- `app` option "pay in XMR" and the Monero section on `/verify`.
-- Mainnet deployment with the upgrade authority burned, like the hash program.
+- `app` option "pay in XMR".
+- A run with mainnet XMR, from a real maker and a real taker.

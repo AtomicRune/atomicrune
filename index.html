@@ -392,6 +392,7 @@ footer{padding:0 0 40px}
       </div>
       <div class="facts">
         <div><span class="k">Program</span><span class="v"><code>5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U</code> on Solana mainnet, upgrade authority burned: the code can never change. Same ID on devnet for testing.</span></div>
+        <div><span class="k">Monero leg</span><span class="v">Separate program <code>3qAdMKWuvbj7X4BbaP56Y5Px572yF71jgf8B9SAzkS4V</code> on mainnet, also immutable. No hash: the escrow holds two ed25519 points and the taker pays an address nobody can spend alone. <a href="/verify?escrow=88iFqfqvVk8U3ugqLbjEkdg2iq6BCWAnL1XPVxx72kwj">First run</a> · <a href="https://github.com/AtomicRune/atomicrune/blob/main/docs/monero.md" target="_blank" rel="noopener">design</a>.</span></div>
         <div><span class="k">Bitcoin side</span><span class="v">Taproot script path. Claim leaf <code>OP_SHA256 h OP_EQUALVERIFY key OP_CHECKSIG</code>, refund leaf <code>n OP_CSV OP_DROP key OP_CHECKSIG</code>. Internal key is an unspendable NUMS point.</span></div>
         <div><span class="k">Solana side</span><span class="v">Escrow PDA per offer, vault token account owned by it. Preimage is stored on chain at claim, so watchers can read it.</span></div>
         <div><span class="k">Limits</span><span class="v">Expiry between <b>30 min and 14 days</b>. Any SPL token, so any bridged Rune.</span></div>
@@ -428,6 +429,7 @@ footer{padding:0 0 40px}
     <div class="foot">
       <div class="ca"><span>Token</span> 9LyFrnsTJCF9byFNbmsd8sDDdfXMkbehBs3KimxpRUNE</div>
       <div class="ca"><span>Program</span> 5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U (mainnet, immutable)</div>
+      <div class="ca"><span>Monero leg</span> 3qAdMKWuvbj7X4BbaP56Y5Px572yF71jgf8B9SAzkS4V (mainnet, immutable)</div>
       <ul><li><a href="https://x.com/TryAtomicRune" target="_blank" rel="noopener">X</a></li><li><a href="https://github.com/AtomicRune/atomicrune" target="_blank" rel="noopener">GitHub</a></li></ul>
       <p class="legal">AtomicRune Swap is open-source software with no operator, no admin keys and no fees. You interact directly with the Bitcoin and Solana networks and are responsible for your keys, your timelocks and your fees. Nothing here is financial advice.</p>
     </div>
