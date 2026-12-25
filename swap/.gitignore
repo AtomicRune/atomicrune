@@ -1,3 +1,6 @@
 node_modules
 target
 !target/deploy/atomicrune_swap-keypair.json
+scripts/.mainnet-swap.json
+scripts/.zec-test.json
+scripts/.xmr-test.json

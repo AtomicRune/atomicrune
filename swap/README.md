@@ -23,6 +23,7 @@ maker (has Runes, wants BTC)                      taker (has BTC, wants Runes)
 - `scripts/zec.mjs address|status|claim|refund <escrow>` the Zcash leg from the terminal, through Blockchair (read utxos, broadcast). `--send` to broadcast, dry run otherwise.
 - `tests/zec.test.mjs` ZIP-244 txid and signature digests against the official vectors, address encoding against mainnet samples, claim and refund built and verified.
 - `programs/atomicrune_xmr` the Monero leg: a separate, smaller program (point lock instead of hash lock). `client/xmr.js` Monero keys and addresses (keccak, base58, ed25519, checked against Monero's own test vectors), `client/solana-xmr.js` its instructions, `client/xmr-net.js` a public node, `tests/xmr.test.mjs` the end-to-end on a local validator. See `../docs/monero.md`.
+- `scripts/xmr.mjs keys|lock|accept|claim|refund|watch|sweep` the Monero leg from the terminal: Solana steps on devnet, and a wallet restored from the two keys (monero-ts, `MONERO_TS` points at its `dist/index.js`) to watch the swap address and sweep it. Keys in `scripts/.xmr-test.json`, gitignored.
 - `tests/swap.test.mjs` offline Bitcoin tests, and the devnet end-to-end (`--devnet`): lock, wrong preimage rejected, claim, refund guard, expiry guard, listing.
 
 ## Build and deploy
