@@ -6,7 +6,8 @@ import { Connection, PublicKey } from '@solana/web3.js';
 import fs from 'node:fs';
 import * as bitcoin from 'bitcoinjs-lib'; import * as ecc from 'tiny-secp256k1';
 import { listEscrows, PROGRAM_ID } from '../client/solana-swap.js';
-import { makeHtlc } from '../client/btc-htlc.js';
+import { makeHtlc, makeHtlcWsh } from '../client/btc-htlc.js';
+import { chainOfNonce } from '../client/zec-htlc.js';
 
 bitcoin.initEccLib(ecc);
 const RPC = process.env.SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
@@ -42,7 +43,7 @@ for (const e of escrows.sort((a, b) => Number(b.createdAt - a.createdAt))) {
   // Bitcoin side: the HTLC exists once a taker has accepted.
   let htlc = old.htlc || null;
   if (!htlc && e.takerBtcXonly && e.takerBtcXonly !== ZERO)
-    try { htlc = makeHtlc({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: bitcoin.networks.bitcoin }).address; } catch {}
+    try { htlc = (chainOfNonce(e.nonce) === 'wsh' ? makeHtlcWsh : makeHtlc)({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: bitcoin.networks.bitcoin }).address; } catch {}
   if (htlc && !(receipts.btcFund && (receipts.btcClaim || receipts.btcRefund))) {
     const txs = await api(`/address/${htlc}/txs`) || [];
     for (const t of txs) {

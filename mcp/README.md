@@ -35,8 +35,8 @@ Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com
 | `offers` | open offers, accepted ones, settled swaps with receipts and fees | the ledger feed, or every escrow on chain |
 | `escrow` | one escrow decoded: parties, amount, sats wanted, hash, secret if claimed, expiry, chain, and the HTLC address once a taker has accepted | Solana |
 | `verify` | the whole swap: escrow, HTLC rebuilt, funding and spend on BTC or ZEC, secret extracted from the claim and checked on both chains. Each check is pass or fail | Solana + Bitcoin or Zcash |
-| `htlc_address` | the address for a hash, two keys and a refund delay, computed locally. Check an address before paying it | nothing |
-| `secret` | a fresh secret, its hash and a nonce for BTC or ZEC, for a maker about to lock. Returned to the caller only, never stored | nothing |
+| `htlc_address` | the address for a hash, two keys and a refund delay, computed locally: Bitcoin Taproot (`btc`), Bitcoin P2WSH with no key path (`wsh`) or Zcash (`zec`). Check an address before paying it | nothing |
+| `secret` | a fresh secret, its hash and a nonce for `btc`, `wsh` or `zec`, for a maker about to lock. Returned to the caller only, never stored | nothing |
 | `chains` | Solana slot, Bitcoin height and fee hints, Zcash height and active upgrade | all three |
 | `xmr` | the Monero leg: how it works; an XMR-program escrow decoded with the swap address rebuilt from its two points, the revealed scalar and who can sweep; or an address computed locally from two points | nothing, or Solana |
 | `quantum` | post-quantum posture: what a quantum computer would break here and what it would not. With an address: that swap's live exposure, keys public since when, key path or not, seconds the coins sat in the HTLC | nothing, or Solana + Bitcoin or Zcash |

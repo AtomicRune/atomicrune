@@ -60,7 +60,7 @@ async function run(){
     const pk=o=>b58(d.subarray(o,o+32)), h=o=>hex(d.subarray(o,o+32)), u64=o=>dv.getBigUint64(o,true), i64=o=>dv.getBigInt64(o,true);
     if(v.owner===XMR_PROGRAM){ return moneroView(esc,net,{maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),makerPoint:h(144),takerPoint:h(176),makerScalar:h(208),takerScalar:h(240),expiry:Number(i64(272)),createdAt:Number(i64(280)),acceptedAt:Number(i64(288)),wantPiconero:u64(296),nonce:u64(304),xmrNet:d[312],status:d[313]}); }
     if(v.owner!==PROGRAM) throw new Error('That account is not owned by an AtomicRune program ('+v.owner+').');
-    const e={maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),hash:h(144),preimage:h(176),expiry:Number(i64(208)),createdAt:Number(i64(216)),wantSats:u64(224),btcXonly:h(232),csv:dv.getUint16(264,true),nonce:u64(266),status:d[274],takerBtcXonly:h(276),acceptedAt:Number(i64(308))}; e.chain=window.ATOMICRUNE_HTLC.chainOfNonce(e.nonce); e.CH=e.chain==='zec'?'Zcash':'Bitcoin';
+    const e={maker:pk(8),mint:pk(40),vault:pk(72),taker:pk(104),amount:u64(136),hash:h(144),preimage:h(176),expiry:Number(i64(208)),createdAt:Number(i64(216)),wantSats:u64(224),btcXonly:h(232),csv:dv.getUint16(264,true),nonce:u64(266),status:d[274],takerBtcXonly:h(276),acceptedAt:Number(i64(308))}; e.chain=window.ATOMICRUNE_HTLC.chainOfNonce(e.nonce); e.CH=e.chain==='zec'?'Zcash':'Bitcoin'; e.wsh=e.chain==='wsh';
     const st=['open','claimed','refunded','accepted'][e.status]||'unknown'; const ZERO='0'.repeat(64);
     let verdict='', rows='';
     if(sec){ if(!/^[0-9a-f]{64}$/.test(sec)) throw new Error('A secret is 32 bytes: 64 hex characters.');
@@ -131,8 +131,8 @@ function moneroView(esc,net,e){
 async function bitcoinSide(e){
   const b=$('btc'); const ZERO='0'.repeat(64);
   if(e.takerBtcXonly===ZERO){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>— no taker yet, so no Bitcoin address exists for this swap</b></div>'; return null; }
-  let addr; try{ addr=window.ATOMICRUNE_HTLC.address(e.hash,e.btcXonly,e.takerBtcXonly,e.csv); }catch(err){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>could not rebuild the address: '+err.message+'</b></div>'; return null; }
-  let rows=`<span>htlc address</span><b><a href="https://mempool.space/address/${addr}" target="_blank" rel="noopener">${addr}</a></b><span>rebuilt from</span><b>sha256 hash · maker key · taker key · ${e.csv} blocks · NUMS internal key</b>`;
+  let addr; try{ addr=(e.wsh?window.ATOMICRUNE_HTLC.wshAddress:window.ATOMICRUNE_HTLC.address)(e.hash,e.btcXonly,e.takerBtcXonly,e.csv); }catch(err){ b.innerHTML='<div class="sec">Bitcoin side</div><div class="k"><span>htlc</span><b>could not rebuild the address: '+err.message+'</b></div>'; return null; }
+  let rows=`<span>htlc address</span><b><a href="https://mempool.space/address/${addr}" target="_blank" rel="noopener">${addr}</a></b><span>rebuilt from</span><b>sha256 hash · maker key · taker key · ${e.csv} blocks · ${e.wsh?'P2WSH witness script, no key path':'NUMS internal key'}</b>`;
   b.innerHTML='<div class="sec">Bitcoin side · rebuilt in your browser</div><div class="k">'+rows+'<span>mempool</span><b>reading…</b></div>';
   let txs=[]; try{ txs=await fetch('https://mempool.space/api/address/'+addr+'/txs').then(r=>r.json()); }catch{}
   if(!Array.isArray(txs)) txs=[];
@@ -142,11 +142,11 @@ async function bitcoinSide(e){
   const tx=x=>`<a href="https://mempool.space/tx/${x.txid}" target="_blank" rel="noopener">${x.txid.slice(0,16)}…</a> · ${x.ok?'block '+x.h:'unconfirmed'}`;
   rows+=`<span>funded</span><b>${fund?fund.sats+' sats · '+tx(fund):'— nothing received at this address yet'}</b>`;
   if(spend){ const claim=spend.w.length===4, secret=claim?window.ATOMICRUNE_HTLC.preimageFromWitness(spend.w):null;
-    rows+=`<span>${claim?'claimed':'refunded'}</span><b>${tx(spend)} · witness: ${spend.w.length} items (${claim?'sig · secret · claim leaf · control block':'sig · refund leaf · control block'})</b>`;
+    rows+=`<span>${claim?'claimed':'refunded'}</span><b>${tx(spend)} · witness: ${spend.w.length} items (${e.wsh?(claim?'sig · secret · 01 · script':'sig · empty · script'):(claim?'sig · secret · claim leaf · control block':'sig · refund leaf · control block')})</b>`;
     if(secret){ const hh=await sha256(secret); const ok=hh===e.hash; rows+=`<span>secret on bitcoin</span><b class="${ok?'ok':'bad'}">${secret}</b><span>sha256 of it</span><b>${ok?'matches the escrow hash':'does NOT match the escrow hash'}${e.preimage!==ZERO?(e.preimage===secret?' · same secret as on Solana':' · DIFFERENT from the secret on Solana'):''}</b>`; } }
   else rows+=`<span>spent</span><b>— not spent</b>`;
   b.innerHTML='<div class="sec">Bitcoin side · rebuilt in your browser</div><div class="k">'+rows+'</div>';
-  return {chain:'btc',kind:'P2TR',keyPath:true,fundTime:fund?.time||null,spendTime:spend?.time||null,funded:!!fund,spent:!!spend,fundBlock:fund?.h,spendBlock:spend?.h};
+  return {chain:e.wsh?'wsh':'btc',kind:e.wsh?'P2WSH':'P2TR',keyPath:!e.wsh,fundTime:fund?.time||null,spendTime:spend?.time||null,funded:!!fund,spent:!!spend,fundBlock:fund?.h,spendBlock:spend?.h};
 }
 const dt=t=>t?new Date(t*1000).toISOString().replace('T',' ').slice(0,16)+' UTC':'—';
 async function zcashSide(e){
@@ -179,9 +179,9 @@ function quantumSide(e,info){
     <span>atomicity</span><b class="ok">holds · one secret opens both sides, or neither does · timelocks are consensus rules</b>
     <span>maker keys</span><b>on a curve · ed25519 on Solana, secp256k1 on ${e.CH} · public in the escrow since ${dt(e.createdAt)}</b>
     <span>taker keys</span><b>${e.taker===NULL?'— not accepted yet, nothing public':'on a curve · public in the escrow since '+dt(e.acceptedAt)}</b>
-    <span>key path</span><b>${!info?'— no HTLC yet':info.keyPath?'open · P2TR puts the output key on chain from funding; the NUMS internal key is held by nobody today, Shor could derive it':'none · P2SH keeps the script behind HASH160 until the spend; keys appear only in the spending input'}</b>
+    <span>key path</span><b>${!info?'— no HTLC yet':info.keyPath?'open · P2TR puts the output key on chain from funding; the NUMS internal key is held by nobody today, Shor could derive it':(info.kind==='P2WSH'?'none · P2WSH keeps the script behind sha256 until the spend; keys appear only in the spending input':'none · P2SH keeps the script behind HASH160 until the spend; keys appear only in the spending input')}</b>
     <span>coins exposed</span><b>${exposed==null?'— not funded yet':fmt(exposed)+(info.spendTime?' · from funding (block '+info.fundBlock+') to '+(info.spent?'spend':'now')+' (block '+info.spendBlock+')':' · still in the HTLC')}</b>
-    <span>verdict</span><b>${!info?'the lock is quantum resistant; the keys are not, like every chain':info.keyPath?'a large quantum computer could spend the key path while funded. Short windows and fresh keys keep that to minutes; a P2WSH leg is the next step':'a large quantum computer would need to derive the maker key and outbid the claim in the seconds before its block'}</b>
+    <span>verdict</span><b>${!info?'the lock is quantum resistant; the keys are not, like every chain':info.keyPath?'a large quantum computer could spend the key path while funded. Short windows and fresh keys keep that to minutes; the P2WSH leg removes it':'a large quantum computer would need to derive the maker key and outbid the claim in the seconds before its block'}</b>
     <span>read more</span><b><a href="https://github.com/AtomicRune/atomicrune/blob/main/docs/quantum.md" target="_blank" rel="noopener">docs/quantum.md</a> · the MCP tool <code class="m">quantum</code> gives the same report</b>`;
   q.innerHTML='<div class="sec">Quantum exposure · what a quantum computer would and would not open here</div><div class="k">'+rows+'</div>';
 }

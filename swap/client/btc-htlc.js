@@ -57,3 +57,48 @@ export function witnessStack(items) {
   return Buffer.concat(parts);
 }
 function varint(n) { if (n < 0xfd) return Buffer.from([n]); const b = Buffer.alloc(3); b[0] = 0xfd; b.writeUInt16LE(n, 1); return b; }
+
+// ---------- P2WSH variant: no key path at all ----------
+// Same two spends, one witness script behind a sha256 instead of a Taproot tree behind a tweaked key:
+//   OP_IF   OP_SHA256 <hash> OP_EQUALVERIFY <maker_pub> OP_CHECKSIG                       (maker reveals the preimage)
+//   OP_ELSE <csv> OP_CHECKSEQUENCEVERIFY OP_DROP <taker_pub> OP_CHECKSIG OP_ENDIF         (taker after csv blocks)
+// What the chain shows until the spend is sha256(script) and nothing else: no public key, no tweaked output key, no
+// NUMS point whose discrete log a quantum computer could take. The keys are the escrow's x-only keys lifted to even y
+// (02 ‖ x); a signer whose key has odd y signs with the negated private key (see evenPrivateKey).
+export function makeHtlcWsh({ bitcoin, hashHex, makerXonlyHex, takerXonlyHex, csvBlocks, network }) {
+  const h = Buffer.from(hashHex, 'hex'); const mk = liftX(makerXonlyHex); const tk = liftX(takerXonlyHex);
+  if (h.length !== 32) throw new Error('hash must be 32 bytes');
+  const OP = bitcoin.opcodes;
+  const witnessScript = Buffer.from(bitcoin.script.compile([
+    OP.OP_IF, OP.OP_SHA256, h, OP.OP_EQUALVERIFY, mk, OP.OP_CHECKSIG,
+    OP.OP_ELSE, bitcoin.script.number.encode(csvBlocks), OP.OP_CHECKSEQUENCEVERIFY, OP.OP_DROP, tk, OP.OP_CHECKSIG, OP.OP_ENDIF]));
+  const p2wsh = bitcoin.payments.p2wsh({ redeem: { output: witnessScript, network }, network });
+  return { kind: 'wsh', address: p2wsh.address, output: Buffer.from(p2wsh.output), witnessScript, makerPub: mk, takerPub: tk };
+}
+export function liftX(xonlyHex) {
+  const x = Buffer.from(xonlyHex, 'hex'); if (x.length !== 32) throw new Error('key must be 32 bytes');
+  return Buffer.concat([Buffer.from([2]), x]);
+}
+// The private key that signs for 02 ‖ x: the key itself when its public key has even y, n − d when it has odd y.
+export function evenPrivateKey(privateKey, ecc) {
+  const pub = ecc.pointFromScalar(privateKey, true);
+  return pub[0] === 2 ? Buffer.from(privateKey) : Buffer.from(ecc.privateNegate(privateKey));
+}
+// Maker's claim from the P2WSH HTLC: witness [sig, preimage, 01, script].
+export function buildClaimWsh({ bitcoin, htlc, utxo, preimageHex, makerSigner, toAddress, feeSats, network }) {
+  const psbt = new bitcoin.Psbt({ network });
+  psbt.addInput({ hash: utxo.txid, index: utxo.vout, witnessUtxo: { script: htlc.output, value: BigInt(utxo.value) }, witnessScript: htlc.witnessScript });
+  psbt.addOutput({ address: toAddress, value: BigInt(utxo.value - feeSats) });
+  psbt.signInput(0, makerSigner);
+  psbt.finalizeInput(0, (idx, input) => ({ finalScriptWitness: witnessStack([Buffer.from(input.partialSig[0].signature), Buffer.from(preimageHex, 'hex'), Buffer.from([1]), htlc.witnessScript]) }));
+  return psbt.extractTransaction();
+}
+// Taker's refund after csvBlocks confirmations: witness [sig, <empty>, script].
+export function buildRefundWsh({ bitcoin, htlc, utxo, takerSigner, toAddress, feeSats, csvBlocks, network }) {
+  const psbt = new bitcoin.Psbt({ network });
+  psbt.addInput({ hash: utxo.txid, index: utxo.vout, sequence: csvBlocks, witnessUtxo: { script: htlc.output, value: BigInt(utxo.value) }, witnessScript: htlc.witnessScript });
+  psbt.addOutput({ address: toAddress, value: BigInt(utxo.value - feeSats) });
+  psbt.signInput(0, takerSigner);
+  psbt.finalizeInput(0, (idx, input) => ({ finalScriptWitness: witnessStack([Buffer.from(input.partialSig[0].signature), Buffer.alloc(0), htlc.witnessScript]) }));
+  return psbt.extractTransaction();
+}

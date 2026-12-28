@@ -34,7 +34,7 @@ Every signature in the protocol is on a curve that Shor's algorithm breaks, give
 
 ## The attack, in one line
 
-Derive the maker key from the escrow, wait for the claim to reveal the secret in the mempool, outbid the claim with a competing spend. On Bitcoin, skip all of that and spend the key path.
+Derive the maker key from the escrow, wait for the claim to reveal the secret in the mempool, outbid the claim with a competing spend. On Bitcoin Taproot, skip all of that and spend the key path. On Bitcoin P2WSH and on Zcash there is no key path to spend.
 
 ## What limits it today
 
@@ -42,6 +42,8 @@ Derive the maker key from the escrow, wait for the claim to reveal the secret in
 - Short refund windows. The coins sit in the HTLC between funding and claim: minutes. The first mainnet swap, escrow `Bm764pgCH81YcXCzh1faimDCy5Cmvv3dFpqs7itpN9Ht`, had its HTLC funded at block 980950 and claimed at 980952: 379 seconds.
 - Small amounts, by design of the first swaps.
 
+**Bitcoin, P2WSH** (since 28 December 2026). The same two spends in one witness script, `OP_IF OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG OP_ELSE <n> OP_CHECKSEQUENCEVERIFY OP_DROP <taker> OP_CHECKSIG OP_ENDIF`, behind `sha256(script)` in the scriptPubKey. No output key, no internal key, no key path: until the spend the chain shows a hash and nothing else. The quantum steal falls back to the Zcash one, derive the maker key and outbid the claim in the seconds before its block. The maker chooses it at lock with the escrow nonce's top byte set to 2 (`nonceFor('wsh')`), and every reader, the `/verify` page, `verify.mjs`, the feed and the MCP tools, rebuilds the P2WSH address from the same four escrow fields. The Solana program is untouched: it never looks at the nonce. Code: `makeHtlcWsh`, `buildClaimWsh`, `buildRefundWsh` in `swap/client/btc-htlc.js`; the keys are the escrow's x-only keys lifted to even y, and a signer whose key has odd y signs with the negated private key (`evenPrivateKey`). Offline tests in `swap/tests/swap.test.mjs`. Not yet run on mainnet.
+
 ## Next
 
-A P2WSH leg on Bitcoin: the script hidden behind a hash until spend, no key path at all, the same posture as the Zcash leg. It removes the one quantum steal that needs no secret. The signatures stay on secp256k1 until Bitcoin itself has a post-quantum output type.
+A P2WSH swap on mainnet with a receipt. The signatures stay on secp256k1 until Bitcoin itself has a post-quantum output type.

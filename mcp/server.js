@@ -5,7 +5,7 @@
 import { createInterface } from 'node:readline';
 import { Connection, PublicKey, bitcoin, ecc } from '../swap/client/libs.js';
 import { decodeEscrow, listEscrows, PROGRAM_ID, sha256hex } from '../swap/client/solana-swap.js';
-import { makeHtlc, preimageFromClaimTx } from '../swap/client/btc-htlc.js';
+import { makeHtlc, makeHtlcWsh, preimageFromClaimTx } from '../swap/client/btc-htlc.js';
 import { makeZecHtlc, locktimeFor, chainOfNonce, preimageFromZecRaw, nonceFor } from '../swap/client/zec-htlc.js';
 import * as zec from '../swap/client/zec-net.js';
 import { decodeEscrow as decodeXmrEscrow, listEscrows as listXmrEscrows, XMR_PROGRAM_ID } from '../swap/client/solana-xmr.js';
@@ -41,8 +41,9 @@ function htlcOf(e) {
     const h = makeZecHtlc({ hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, locktime });
     return { chain: 'zec', address: h.address, kind: 'P2SH', refund: { kind: 'OP_CHECKLOCKTIMEVERIFY', after: iso(locktime) }, explorer: `${zec.EXPLORER}/address/${h.address}` };
   }
-  const { address } = makeHtlc({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: bitcoin.networks.bitcoin });
-  return { chain: 'btc', address, kind: 'P2TR', refund: { kind: 'OP_CHECKSEQUENCEVERIFY', blocks: e.btcCsvBlocks }, explorer: `https://mempool.space/address/${address}` };
+  const wsh = chainOfNonce(e.nonce) === 'wsh';
+  const { address } = (wsh ? makeHtlcWsh : makeHtlc)({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: bitcoin.networks.bitcoin });
+  return { chain: wsh ? 'wsh' : 'btc', address, kind: wsh ? 'P2WSH' : 'P2TR', refund: { kind: 'OP_CHECKSEQUENCEVERIFY', blocks: e.btcCsvBlocks }, explorer: `https://mempool.space/address/${address}` };
 }
 async function readEscrow(address) {
   let pk; try { pk = new PublicKey(address); } catch { throw new Error('not a Solana address'); }
@@ -81,6 +82,7 @@ const tools = {
       name: 'AtomicRune', program: PROGRAM_ID.toBase58(), network: 'mainnet', immutable: true, admin: null, fees: 'none at the protocol level',
       summary: 'Atomic swaps between SPL tokens on Solana (Runes brought to Solana, or any SPL token) and BTC or ZEC. The maker locks tokens behind sha256(secret) on Solana; the taker locks BTC or ZEC behind the same hash on the other chain. Claiming either side publishes the secret that opens the other. Timelocks refund both sides if anyone stalls.',
       chains: { btc: { script: 'Taproot P2TR, claim leaf OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG, refund leaf <n> OP_CHECKSEQUENCEVERIFY OP_DROP <taker> OP_CHECKSIG, NUMS internal key' },
+               wsh: { script: 'P2WSH, one witness script: OP_IF OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG OP_ELSE <n> OP_CHECKSEQUENCEVERIFY OP_DROP <taker> OP_CHECKSIG OP_ENDIF. No key path: the chain shows sha256(script) until the spend. Escrow nonce top byte 2' },
                 zec: { script: 'P2SH on the transparent pool (t3), OP_IF OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG OP_ELSE <locktime> OP_CHECKLOCKTIMEVERIFY OP_DROP <taker> OP_CHECKSIG OP_ENDIF, locktime = acceptedAt + blocks × 600 s' } },
       chainByte: 'the top byte of the escrow nonce: 0 Bitcoin, 1 Zcash',
       monero: { program: XMR_PROGRAM_ID.toBase58(), status: 'live on mainnet since 2026-12-25, immutable (upgrade authority burned)', lock: 'no hash: the escrow stores two ed25519 points K_m and K_t. The taker pays XMR to the address whose spend key is k_m + k_t. claim must reveal k_t (maker then sweeps the XMR), refund after expiry must reveal k_m (taker sweeps it back). Monero runs no script.', tool: 'xmr', doc: 'docs/monero.md' },
@@ -129,20 +131,21 @@ const tools = {
     },
   },
   htlc_address: {
-    description: 'Rebuild the address the taker must pay, from the swap parameters, without reading any chain. Lets an agent check an address someone sent it before paying. BTC needs the CSV block count; ZEC needs the absolute locktime (unix seconds) or acceptedAt + blocks.',
-    input: { type: 'object', properties: { chain: { type: 'string', enum: ['btc', 'zec'] }, hash: { type: 'string' }, makerKey: { type: 'string', description: 'maker x-only key, 32-byte hex' }, takerKey: { type: 'string', description: 'taker x-only key, 32-byte hex' }, blocks: { type: 'integer', description: 'refund blocks (CSV on BTC; on ZEC multiplied by 600 s and added to acceptedAt)' }, acceptedAt: { type: 'integer', description: 'ZEC: unix seconds of the accept' }, locktime: { type: 'integer', description: 'ZEC: absolute locktime, overrides acceptedAt + blocks' } }, required: ['chain', 'hash', 'makerKey', 'takerKey'] },
+    description: 'Rebuild the address the taker must pay, from the swap parameters, without reading any chain. Lets an agent check an address someone sent it before paying. BTC (Taproot) and WSH (P2WSH, no key path) need the CSV block count; ZEC needs the absolute locktime (unix seconds) or acceptedAt + blocks.',
+    input: { type: 'object', properties: { chain: { type: 'string', enum: ['btc', 'wsh', 'zec'] }, hash: { type: 'string' }, makerKey: { type: 'string', description: 'maker x-only key, 32-byte hex' }, takerKey: { type: 'string', description: 'taker x-only key, 32-byte hex' }, blocks: { type: 'integer', description: 'refund blocks (CSV on BTC; on ZEC multiplied by 600 s and added to acceptedAt)' }, acceptedAt: { type: 'integer', description: 'ZEC: unix seconds of the accept' }, locktime: { type: 'integer', description: 'ZEC: absolute locktime, overrides acceptedAt + blocks' } }, required: ['chain', 'hash', 'makerKey', 'takerKey'] },
     run: async ({ chain, hash, makerKey, takerKey, blocks, acceptedAt, locktime }) => {
       const h = hex32(hash, 'hash'), mk = hex32(makerKey, 'makerKey'), tk = hex32(takerKey, 'takerKey');
       if (chain === 'zec') { const lt = locktime ?? (acceptedAt != null && blocks != null ? locktimeFor({ acceptedAt, btcCsvBlocks: blocks }) : null); if (lt == null) throw new Error('zec needs locktime, or acceptedAt and blocks');
         const z = makeZecHtlc({ hashHex: h, makerXonlyHex: mk, takerXonlyHex: tk, locktime: lt }); return { chain, address: z.address, redeemScript: z.redeemHex, locktime: lt, refundAfter: iso(lt) }; }
       if (blocks == null) throw new Error('btc needs blocks');
+      if (chain === 'wsh') { const w = makeHtlcWsh({ bitcoin, hashHex: h, makerXonlyHex: mk, takerXonlyHex: tk, csvBlocks: blocks, network: bitcoin.networks.bitcoin }); return { chain, address: w.address, witnessScript: w.witnessScript.toString('hex'), refundBlocks: blocks, keyPath: false }; }
       const b = makeHtlc({ bitcoin, hashHex: h, makerXonlyHex: mk, takerXonlyHex: tk, csvBlocks: blocks, network: bitcoin.networks.bitcoin });
       return { chain, address: b.address, claimLeaf: b.claimLeaf.toString('hex'), refundLeaf: b.refundLeaf.toString('hex'), refundBlocks: blocks };
     },
   },
   secret: {
     description: 'Generate a fresh 32-byte secret and its sha256 hash, and a nonce for the chosen chain, for a maker who is about to lock. The secret is returned to the caller only; this server stores nothing. Keep it private until you claim.',
-    input: { type: 'object', properties: { chain: { type: 'string', enum: ['btc', 'zec'], description: 'which chain the taker will pay on (sets the top byte of the nonce)' } } },
+    input: { type: 'object', properties: { chain: { type: 'string', enum: ['btc', 'wsh', 'zec'], description: 'which chain and script the taker will pay on (sets the top byte of the nonce): btc = Taproot, wsh = P2WSH with no key path, zec = Zcash' } } },
     run: async ({ chain = 'btc' } = {}) => { const { randomBytes } = await import('node:crypto'); const s = randomBytes(32).toString('hex'); return { secret: s, hash: sha256hex(s), chain, nonce: nonceFor(chain).toString(), note: 'lock with this hash and nonce; reveal the secret only when you claim the other side' }; },
   },
   chains: {
@@ -192,13 +195,14 @@ const tools = {
         exposure: {
           solana: 'the escrow stores the maker Solana key and the maker x-only key for BTC or ZEC from lock; the taker keys from accept',
           bitcoin: 'P2TR: the output key sits in the scriptPubKey from funding on, so a key path exists. The internal key is NUMS: nobody holds it today; Shor could derive it',
+          bitcoinWsh: 'P2WSH: sha256 of the script is all the chain shows until the spend. No key path, no output key, nothing to derive while funded. Keys appear only in the spending input',
           zcash: 'P2SH: only HASH160(script) is on chain until the spend; the public keys appear in the spending input',
         },
         attack: 'With such a machine: derive the maker key from the escrow, wait for the claim to put the secret in the mempool, outbid it with a competing spend. On Bitcoin, also a key-path spend at any moment while the HTLC is funded. Without the secret, nothing else opens.',
         holds: ['the secret: 256 bits behind sha256', 'atomicity: one secret opens both sides, or neither opens', 'the refund timelocks: consensus rules, not cryptography'],
         breaks: ['the maker and taker signatures on all three chains', 'the Taproot key path, held by nobody today but derivable'],
         mitigations: { now: ['fresh keys for every swap, never reused', 'short refund windows: exposure is minutes, not years', 'coins sit in the HTLC only between funding and claim'],
-                       next: ['a P2WSH leg on Bitcoin: script hidden until spend, no key path, the same posture as the Zcash leg'] },
+                       shipped: ['the P2WSH leg on Bitcoin (escrow nonce top byte 2): script hidden until spend, no key path, the same posture as the Zcash leg'] },
       };
       if (!address) return posture;
       const e = await readEscrow(address); const htlc = htlcOf(e); const other = await readOtherChain(e, htlc);
@@ -231,7 +235,7 @@ rl.on('line', async line => {
   let msg; try { msg = JSON.parse(line); } catch { return; }
   const { id, method, params } = msg; if (id === undefined) return; // notifications need no answer
   try {
-    if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'atomicrune', version: '1.0.0' }, instructions: 'AtomicRune: atomic swaps BTC/ZEC ⇄ SPL tokens on Solana. Read-only tools. Start with `protocol`, then `offers` or `verify`.' } });
+    if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'atomicrune', version: '1.0.0' }, instructions: 'AtomicRune: atomic swaps BTC/ZEC/XMR ⇄ SPL tokens on Solana. Read-only tools. Start with `protocol`, then `offers` or `verify`.' } });
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });
     if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: Object.entries(tools).map(([name, t]) => ({ name, description: t.description, inputSchema: t.input })) } });
     if (method === 'tools/call') {

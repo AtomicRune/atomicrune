@@ -6,7 +6,8 @@ import { createMint, getOrCreateAssociatedTokenAccount, mintTo, getAccount } fro
 import fs from 'node:fs'; import { randomBytes } from 'node:crypto';
 import * as bitcoin from 'bitcoinjs-lib'; import * as ecc from 'tiny-secp256k1'; import { ECPairFactory } from 'ecpair';
 import { lockIx, acceptIx, claimIx, refundIx, decodeEscrow, listEscrows, sha256hex, PROGRAM_ID } from '../client/solana-swap.js';
-import { makeHtlc, buildClaim, buildRefund, preimageFromClaimTx } from '../client/btc-htlc.js';
+import { makeHtlc, buildClaim, buildRefund, preimageFromClaimTx, makeHtlcWsh, buildClaimWsh, buildRefundWsh, evenPrivateKey } from '../client/btc-htlc.js';
+import { chainOfNonce, nonceFor } from '../client/zec-htlc.js';
 
 bitcoin.initEccLib(ecc); const ECPair = ECPairFactory(ecc);
 const RPC = process.env.SOLANA_RPC || 'https://api.devnet.solana.com';
@@ -76,6 +77,22 @@ function bitcoinTests() {
   ok(preimageFromClaimTx(w) === preimage, 'htlc claim: preimage recoverable from the witness');
   const refundTx = buildRefund({ bitcoin, htlc, utxo, takerSigner: signer(takerKp), toAddress: bitcoin.payments.p2wpkh({ pubkey: Buffer.from(takerKp.publicKey), network: net }).address, feeSats: 300, csvBlocks: 36, network: net });
   ok(refundTx.ins[0].sequence === 36 && refundTx.ins[0].witness.length === 3, 'htlc refund: csv sequence set, 3-item witness');
+
+  // --- P2WSH variant: same keys, no key path, sha256(script) on chain until the spend
+  const wsh = makeHtlcWsh({ bitcoin, hashHex: hash, makerXonlyHex: xo(makerKp), takerXonlyHex: xo(takerKp), csvBlocks: 36, network: net });
+  ok(wsh.address.startsWith('tb1q') && wsh.address.length === 62, 'wsh: P2WSH address ' + wsh.address);
+  ok(Buffer.from(bitcoin.payments.p2wsh({ redeem: { output: wsh.witnessScript, network: net }, network: net }).output).equals(wsh.output), 'wsh: output is sha256 of the witness script');
+  ok(!wsh.witnessScript.toString('hex').includes('50929b74c1a04954'), 'wsh: no NUMS point, no internal key');
+  const ecdsa = kp => { const kp2 = ECPair.fromPrivateKey(evenPrivateKey(Buffer.from(kp.privateKey), ecc), { network: net }); return { publicKey: Buffer.from(kp2.publicKey), sign: h => Buffer.from(kp2.sign(h)) }; };
+  ok(ecdsa(makerKp).publicKey.equals(wsh.makerPub) && ecdsa(takerKp).publicKey.equals(wsh.takerPub), 'wsh: even-y lift matches the signer for both parties');
+  const wClaim = buildClaimWsh({ bitcoin, htlc: wsh, utxo, preimageHex: preimage, makerSigner: ecdsa(makerKp), toAddress: bitcoin.payments.p2wpkh({ pubkey: Buffer.from(makerKp.publicKey), network: net }).address, feeSats: 300, network: net });
+  const ww = wClaim.ins[0].witness.map(b => Buffer.from(b).toString('hex'));
+  ok(ww.length === 4 && ww[1] === preimage && ww[2] === '01' && ww[3] === wsh.witnessScript.toString('hex'), 'wsh claim: witness is sig · preimage · 01 · script');
+  ok(preimageFromClaimTx(ww) === preimage, 'wsh claim: preimage recoverable with the same reader');
+  const wRefund = buildRefundWsh({ bitcoin, htlc: wsh, utxo, takerSigner: ecdsa(takerKp), toAddress: bitcoin.payments.p2wpkh({ pubkey: Buffer.from(takerKp.publicKey), network: net }).address, feeSats: 300, csvBlocks: 36, network: net });
+  const wr = wRefund.ins[0].witness;
+  ok(wRefund.ins[0].sequence === 36 && wr.length === 3 && wr[1].length === 0, 'wsh refund: csv sequence set, witness is sig · empty · script');
+  ok(chainOfNonce(nonceFor('wsh')) === 'wsh' && chainOfNonce(nonceFor('btc')) === 'btc' && chainOfNonce(nonceFor('zec')) === 'zec', 'nonce: chain byte 2 = P2WSH');
 }
 
 bitcoinTests();
