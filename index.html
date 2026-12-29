@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>AtomicRune</title>
-<meta name="description" content="AtomicRune settles BTC ⇄ Runes swaps by preimage: a hash-locked escrow on Solana and a Taproot HTLC on Bitcoin, opened by the same secret. No bridge, no custodian, no fees.">
+<meta name="description" content="AtomicRune settles Runes swaps by preimage: a hash-locked escrow on Solana and an HTLC on Bitcoin or Zcash opened by the same secret, or a point lock for Monero. Three legs, two immutable programs. No bridge, no custodian, no fees.">
 <meta name="theme-color" content="#F2F1EE">
 <meta name="color-scheme" content="light">
-<meta property="og:title" content="AtomicRune · Settlement by preimage. BTC ⇄ Runes, no bridge.">
-<meta property="og:description" content="Hash-locked execution across Bitcoin and Solana. One preimage opens both locks; timelocks unwind anything that stalls. No bridge, no custodian, no fees.">
+<meta property="og:title" content="AtomicRune · Settlement by preimage. BTC · ZEC · XMR ⇄ Runes, no bridge.">
+<meta property="og:description" content="Atomic swaps for Runes on Solana against Bitcoin, Zcash and Monero. One secret opens both locks; timelocks unwind anything that stalls. Two immutable programs, no bridge, no custodian, no fees.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://www.atomicrune.com/brand/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -77,10 +77,14 @@ p{margin:0}
 .coins{position:absolute;inset:0;z-index:0;background:var(--paper)}
 .fade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,var(--paper) 0%,rgb(var(--paper-rgb)/.9) 26%,rgb(var(--paper-rgb)/0) 50%)}
 .hero .wrap{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px;align-items:end}
-.hero h1{font-size:clamp(34px,4.5vw,66px);font-weight:600;line-height:1;letter-spacing:-.04em;max-width:14ch}
+.hero h1{font-size:clamp(34px,4.3vw,62px);font-weight:600;line-height:1;letter-spacing:-.04em;max-width:17ch}
 .hero h1 em{font-style:normal;color:var(--emtext)}
 .hero .eyebrow{margin-bottom:16px}
 .hero .lede{margin-top:20px;max-width:50ch;font-size:17px}
+.hero .legs{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.hero .legs li{display:inline-flex;align-items:center;gap:8px;padding:6px 13px 6px 7px;border:1px solid var(--hair);border-radius:999px;background:var(--card);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--smoke);pointer-events:auto}
+.hero .legs img{width:20px;height:20px;border-radius:50%}
+.hero .legs b{color:var(--ink);font-weight:500;margin-right:6px}
 .hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
 .hero .cta .pill{pointer-events:auto}
 .ruler{position:relative;z-index:2;margin-top:34px;padding-top:12px;border-top:1px solid var(--hair);background:repeating-linear-gradient(90deg,var(--hair) 0 1px,transparent 1px 12px) top left/100% 6px no-repeat;display:flex;gap:28px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke)}
@@ -258,16 +262,21 @@ footer{padding:0 0 40px}
   <div class="fade"></div>
   <div class="wrap">
     <div>
-      <p class="eyebrow"><b>Atomic cross-chain execution</b> · Bitcoin ⇄ Runes on Solana</p>
-      <h1>Settlement by preimage.<br><em>BTC ⇄ Runes, no&nbsp;bridge.</em></h1>
-      <p class="lede">A hash-locked escrow PDA on Solana and a Taproot HTLC on Bitcoin, bound by the same SHA-256 commitment. Claiming one side publishes the preimage that opens the other; CSV and expiry timelocks unwind anything that stalls. No bridge, no custodian, no fees: three instructions, zero operators.</p>
+      <p class="eyebrow"><b>Atomic cross-chain execution</b> · Bitcoin, Zcash and Monero ⇄ Runes on Solana</p>
+      <h1>Settlement by preimage.<br><em>BTC · ZEC · XMR<br>⇄ Runes, no&nbsp;bridge.</em></h1>
+      <p class="lede">A hash-locked escrow on Solana and an HTLC on Bitcoin or Zcash, bound by the same SHA-256 commitment; for Monero, a point lock whose swap address is derived from two keys that nobody holds together. Claiming one side reveals what opens the other; timelocks unwind anything that stalls. No bridge, no custodian, no fees: two immutable programs, zero operators.</p>
+      <ul class="legs" aria-label="Three legs on mainnet">
+        <li><img src="/brand/chains/btc.svg" alt=""><span><b>Bitcoin</b>Taproot · P2WSH</span></li>
+        <li><img src="/brand/chains/zec.svg" alt=""><span><b>Zcash</b>P2SH</span></li>
+        <li><img src="/brand/chains/xmr.svg" alt=""><span><b>Monero</b>Point lock</span></li>
+      </ul>
       <div class="cta">
         <a class="pill" href="/app">Open the app <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
         <a class="pill ghost" href="#loop">How settlement works</a>
       </div>
     </div>
     <div></div>
-    <div class="ruler" style="grid-column:1/-1"><span>Bitcoin block <b id="rBlock">925,418</b></span><span>Solana slot <b id="rSlot">—</b></span><span>Program <b class="mono">5J3j…en5U</b></span><span>Protocol fee <b>0</b></span><span class="hint">Move over a ring to flick it · click to pulse</span></div>
+    <div class="ruler" style="grid-column:1/-1"><span>Bitcoin block <b id="rBlock">925,418</b></span><span>Solana slot <b id="rSlot">—</b></span><span>Programs <b class="mono" style="text-transform:none">5J3j…en5U · 3qAd…kS4V</b></span><span>Protocol fee <b>0</b></span><span class="hint">Move over a ring to flick it · click to pulse</span></div>
     <div class="tiles" style="grid-column:1/-1" aria-label="Protocol right now">
   <div class="tile"><div class="k">Open offers</div><div class="v" id="tOpen">—</div><div class="s">Runes locked, waiting for BTC</div></div>
   <div class="tile"><div class="k">Settled swaps</div><div class="v" id="tSettled">—</div><div class="s">Secret revealed on both chains</div></div>
