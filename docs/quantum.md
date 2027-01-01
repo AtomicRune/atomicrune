@@ -22,6 +22,7 @@ Every signature in the protocol is on a curve that Shor's algorithm breaks, give
 |---|---|---|
 | Solana | ed25519 | maker key in the escrow from lock, taker key from accept |
 | Bitcoin | schnorr on secp256k1 | the maker x-only key is stored in the escrow from lock; the output key is in the scriptPubKey from funding |
+| Litecoin | ecdsa on secp256k1 | the Bitcoin P2WSH script, byte for byte: only `sha256(script)` is on chain until the spend |
 | Zcash | ecdsa on secp256k1 | the maker x-only key is stored in the escrow from lock; only HASH160(script) is on chain until the spend |
 
 ## Where each leg stands
@@ -43,6 +44,8 @@ Derive the maker key from the escrow, wait for the claim to reveal the secret in
 - Small amounts, by design of the first swaps.
 
 **Bitcoin, P2WSH** (since 28 December 2026). The same two spends in one witness script, `OP_IF OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG OP_ELSE <n> OP_CHECKSEQUENCEVERIFY OP_DROP <taker> OP_CHECKSIG OP_ENDIF`, behind `sha256(script)` in the scriptPubKey. No output key, no internal key, no key path: until the spend the chain shows a hash and nothing else. The quantum steal falls back to the Zcash one, derive the maker key and outbid the claim in the seconds before its block. The maker chooses it at lock with the escrow nonce's top byte set to 2 (`nonceFor('wsh')`), and every reader, the `/verify` page, `verify.mjs`, the feed and the MCP tools, rebuilds the P2WSH address from the same four escrow fields. The Solana program is untouched: it never looks at the nonce. Code: `makeHtlcWsh`, `buildClaimWsh`, `buildRefundWsh` in `swap/client/btc-htlc.js`; the keys are the escrow's x-only keys lifted to even y, and a signer whose key has odd y signs with the negated private key (`evenPrivateKey`). Offline tests in `swap/tests/swap.test.mjs`.
+
+**Litecoin** (since January 2027). The same P2WSH witness script with the `ltc1q` prefix, chosen with the escrow nonce's top byte set to 3 (`nonceFor('ltc')`). Same exposure as Bitcoin P2WSH: no key path, keys appear only in the spending input. Blocks come every 2.5 minutes, so the same CSV count is a quarter of the wall-clock window; the readers rebuild the address with `LITECOIN` network parameters and read litecoinspace.org, or BlockCypher when it is down (`swap/client/ltc-net.js`).
 
 First mainnet run, 28 December 2026: escrow `7Vw56kVcF4pjxTEK7cHSSrYadyAbQDNbPvJmKrrgVqga` (lock `4m5VW394…UxwW`, accept `2Rxu688v…fNFm`, claim `3WCGuhTy…DVid`), P2WSH address `bc1qvp703xu2ffkz8pksz9cqxkfu75szznp883w48je003hzaysjvm2q4c9jvz`, funded with 2,000 sats at block 982063 (`dfc3018e…0d99`), claimed at block 982064 (`0371bc50…9ca2`, witness: signature · secret · 01 · script), 443 seconds in the script. `verify.mjs` reads it as consistent, same secret on both chains.
 

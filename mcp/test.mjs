@@ -30,5 +30,6 @@ const x = await tool('xmr', {}); assert.equal(x.program, '3qAdMKWuvbj7X4BbaP56Y5
 const xa = await tool('xmr', { makerPoint: '7f6594c835329e2a16f3409c6b5b597b4842cb02d903bc39e3ae1f4f0e62bcf5', takerPoint: '8abba75d621c1a51380f1812437789da80db1eef72f227549a7520a127aecf2d', net: 'stagenet' });
 assert.match(xa.address, /^5/); assert.equal(xa.address.length, 95);
 const bn = await tool('bundle', {}).catch(e => e); assert.match(bn.message, /address or hash/); assert.equal(p.split.tool, 'bundle');
+const l = await tool('htlc_address', { chain: 'ltc', hash: s.hash, makerKey: s.secret, takerKey: s.hash, blocks: 36 }); assert.match(l.address, /^ltc1q/);
 const ping = await call('ping', {}); assert.deepEqual(ping.result, {});
 srv.kill(); console.log('mcp: ok');

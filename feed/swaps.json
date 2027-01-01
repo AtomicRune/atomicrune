@@ -1,8 +1,43 @@
 {
  "network": "mainnet",
  "program": "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U",
- "slot": 488708259,
+ "slot": 488718898,
  "offers": [
+  {
+   "escrow": "44XbX4h89sSpM2DRixtXh5hRFjXkDgyBmGByZkYkAbiA",
+   "maker": "AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G",
+   "taker": "3wutEBJ7ZR9S58uq7owF5Btfd2b8JZM45Y4Bxwr5vPQ4",
+   "mint": "8QnFSmxgLAq1sRvgsBjVPwMCFkFa9RBmzQWrQX1wdcZm",
+   "decimals": 6,
+   "amount": "1000000000",
+   "wantSats": "200000",
+   "hash": "fcac15f72e0e35253edb6e17589bbed6b37c852291176612d87e4ada3ba40757",
+   "preimage": "8cfa998504beecf7dcbd7f3398f72f42649b1d00f204be0a2fa2f106a04a3c60",
+   "expiry": 1798919537,
+   "createdAt": "2027-01-01T19:52:17.000Z",
+   "settledAt": "2027-01-01T20:00:35.000Z",
+   "settleMin": 8,
+   "status": "claimed",
+   "chain": "ltc",
+   "btcCsvBlocks": 36,
+   "htlc": "ltc1qzh0wud8amcwftazgf6l9grma2wp5smh2gchchsx3tg8vgu5nztes35rkk8",
+   "fundedSats": 0,
+   "fundedLits": 200000,
+   "fees": {
+    "solLamports": 15000,
+    "btcFundSats": 0,
+    "btcSpendSats": 0,
+    "ltcSpendLits": 1700,
+    "ltcFundLits": 1600
+   },
+   "receipts": {
+    "lock": "2LM1bCXQ3F5CeX88XVd2sXZKTNbRc3rrcqwXqXY9FrHeJAJ3UEWutVZRzosEipcCEUU7SM3m7QJsDVuRYyQgHDxN",
+    "accept": "3JdGEGYVXgGtmifmuC3K6ehy6Bybt4DYiPy8Skbj9oeW7pgBbNA3j6qFUck4nQtKGqFJz7B4dFNRUWDtTUwwMccr",
+    "solClaim": "5YW4eHpL5WBaAtyBotM5xkjTwArSNYor9XHvR8CYWsmr8RuKEhS8qcSHYbfb3uk66JsGmszPrAF1cF1xiTYD8Egf",
+    "ltcClaim": "a4453d35310d5497a87c6cc79de839c95b3d79ab8e16954c151582ffd07ceb42",
+    "ltcFund": "5d6871c28fe2b59e317410fb4ee934de81bdd591c754e86739950277798be377"
+   }
+  },
   {
    "escrow": "8KASWEEV8v15TovYgRxeGLc5BveYfnDU5fHXgBxVYnng",
    "maker": "AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G",
@@ -157,8 +192,8 @@
    }
   }
  ],
- "funded": 4,
+ "funded": 5,
  "bundles": 1,
  "medianSettleMin": 22,
- "at": "2027-01-01T19:22:50.281Z"
+ "at": "2027-01-01T20:01:14.342Z"
 }

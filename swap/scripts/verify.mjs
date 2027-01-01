@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Verify a swap from the terminal, without the website: reads the escrow from Solana, rebuilds the HTLC address on
-// the other chain (Bitcoin Taproot, Bitcoin P2WSH or Zcash, as the escrow nonce says), reads it there and checks the secret on both
+// the other chain (Bitcoin Taproot, Bitcoin P2WSH, Litecoin or Zcash, as the escrow nonce says), reads it there and checks the secret on both
 // chains against the hash. If other escrows of the same maker share the hash (a split settlement), lists them too. Read-only, no keys.
 //   node swap/scripts/verify.mjs <escrow address> [secret hex]
 // Exit code 0 when everything is consistent, 1 when something does not add up.
@@ -8,7 +8,8 @@ import { Connection, PublicKey } from '@solana/web3.js';
 import * as bitcoin from 'bitcoinjs-lib'; import * as ecc from 'tiny-secp256k1';
 import { decodeEscrow, listEscrows, PROGRAM_ID, sha256hex } from '../client/solana-swap.js';
 import { bundleOf, bundleState } from '../client/bundle.js';
-import { makeHtlc, makeHtlcWsh, preimageFromClaimTx } from '../client/btc-htlc.js';
+import { makeHtlc, makeHtlcWsh, preimageFromClaimTx, LITECOIN } from '../client/btc-htlc.js';
+import * as ltc from '../client/ltc-net.js';
 import { makeZecHtlc, locktimeFor, chainOfNonce, preimageFromZecRaw } from '../client/zec-htlc.js';
 import * as zec from '../client/zec-net.js';
 
@@ -35,8 +36,8 @@ else row('secret on solana', '— (not claimed)');
 if (secretArg) { const s = secretArg.toLowerCase().replace(/^0x/, ''); if (!/^[0-9a-f]{64}$/.test(s)) fail('your secret', 'must be 64 hex characters'); else (sha256hex(s) === e.hash ? row : fail)('your secret', sha256hex(s) === e.hash ? 'opens this escrow' : 'does not match this escrow'); }
 
 const chain = chainOfNonce(e.nonce);
-const isBtc = chain !== 'zec';
-console.log(chain === 'zec' ? '\nZCASH' : chain === 'wsh' ? '\nBITCOIN · P2WSH' : '\nBITCOIN');
+const isLtc = chain === 'ltc'; const unit = isLtc ? 'lits' : 'sats';
+console.log(chain === 'zec' ? '\nZCASH' : chain === 'wsh' ? '\nBITCOIN · P2WSH' : isLtc ? '\nLITECOIN · P2WSH' : '\nBITCOIN');
 if (e.takerBtcXonly === ZERO) row('htlc', '— no taker yet, so no address exists');
 else if (chain === 'zec') {
   const locktime = locktimeFor({ acceptedAt: e.acceptedAt, btcCsvBlocks: e.btcCsvBlocks });
@@ -51,17 +52,17 @@ else if (chain === 'zec') {
       if (e.preimage !== ZERO) (s === e.preimage ? row : fail)('both chains', s === e.preimage ? 'same secret on Zcash and Solana' : 'secrets differ'); } }
   else row('spent', '— not spent');
 } else {
-  const mk = chain === 'wsh' ? makeHtlcWsh : makeHtlc;
-  const { address } = mk({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: bitcoin.networks.bitcoin });
-  row('htlc address', address); row('rebuilt from', chain === 'wsh' ? 'hash · maker key · taker key · csv · P2WSH, no key path' : 'hash · maker key · taker key · csv · NUMS internal key');
-  const txs = await api(`/address/${address}/txs`) || [];
+  const mk = chain === 'wsh' || isLtc ? makeHtlcWsh : makeHtlc;
+  const { address } = mk({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: isLtc ? LITECOIN : bitcoin.networks.bitcoin });
+  row('htlc address', address); row('rebuilt from', isLtc ? 'hash · maker key · taker key · csv · P2WSH on Litecoin, same script as Bitcoin, ltc1q prefix' : chain === 'wsh' ? 'hash · maker key · taker key · csv · P2WSH, no key path' : 'hash · maker key · taker key · csv · NUMS internal key');
+  const txs = (isLtc ? await ltc.addressTxs(address).catch(() => []) : await api(`/address/${address}/txs`)) || [];
   let fund = null, spend = null;
   for (const t of txs) { const o = t.vout.find(o => o.scriptpubkey_address === address); if (o && !fund) fund = { txid: t.txid, sats: o.value, fee: t.fee, h: t.status.block_height };
     const i = t.vin.find(i => i.prevout?.scriptpubkey_address === address); if (i) spend = { txid: t.txid, w: i.witness || [], fee: t.fee, h: t.status.block_height }; }
-  row('funded', fund ? `${fund.sats} sats · tx ${fund.txid} · block ${fund.h || 'mempool'} · fee ${fund.fee} sats` : '— nothing received yet');
-  if (spend) { const claim = spend.w.length === 4; row(claim ? 'claimed' : 'refunded', `tx ${spend.txid} · block ${spend.h || 'mempool'} · fee ${spend.fee} sats · witness ${spend.w.length} items (${chain === 'wsh' ? (claim ? 'sig · secret · 01 · script' : 'sig · empty · script') : (claim ? 'sig · secret · claim leaf · control block' : 'sig · refund leaf · control block')})`);
-    if (claim) { const s = preimageFromClaimTx(spend.w); const ok = s && sha256hex(s) === e.hash; (ok ? row : fail)('secret on bitcoin', (s || '?') + (ok ? ' · sha256 matches the hash' : ' · does NOT match'));
-      if (s && e.preimage !== ZERO) (s === e.preimage ? row : fail)('both chains', s === e.preimage ? 'same secret on Bitcoin and Solana' : 'secrets differ'); } }
+  row('funded', fund ? `${fund.sats} ${unit} · tx ${fund.txid} · block ${fund.h || 'mempool'} · fee ${fund.fee} ${unit}` : '— nothing received yet');
+  if (spend) { const claim = spend.w.length === 4; row(claim ? 'claimed' : 'refunded', `tx ${spend.txid} · block ${spend.h || 'mempool'} · fee ${spend.fee} ${unit} · witness ${spend.w.length} items (${chain === 'wsh' || isLtc ? (claim ? 'sig · secret · 01 · script' : 'sig · empty · script') : (claim ? 'sig · secret · claim leaf · control block' : 'sig · refund leaf · control block')})`);
+    if (claim) { const s = preimageFromClaimTx(spend.w); const ok = s && sha256hex(s) === e.hash; (ok ? row : fail)(isLtc ? 'secret on litecoin' : 'secret on bitcoin', (s || '?') + (ok ? ' · sha256 matches the hash' : ' · does NOT match'));
+      if (s && e.preimage !== ZERO) (s === e.preimage ? row : fail)('both chains', s === e.preimage ? `same secret on ${isLtc ? 'Litecoin' : 'Bitcoin'} and Solana` : 'secrets differ'); } }
   else row('spent', '— not spent');
 }
 // Split settlement: other escrows of the same maker behind the same hash. One secret opens all of them.

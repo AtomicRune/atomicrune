@@ -1,5 +1,5 @@
 // Mainnet indexer: reads every escrow of the program, finds the Solana receipts (lock/accept/claim/refund)
-// and the paying side (HTLC address on Bitcoin or Zcash, funding tx and amount, claim or refund spend), the fees paid on
+// and the paying side (HTLC address on Bitcoin, Litecoin or Zcash, funding tx and amount, claim or refund spend), the fees paid on
 // each chain and the minutes from lock to settle, and writes feed/swaps.json. Escrows of one maker that share a hash are
 // marked as a bundle (split settlement: one secret, several legs).
 // Runs every 15 minutes from GitHub Actions. No keys, read-only.
@@ -7,7 +7,8 @@ import { Connection, PublicKey } from '@solana/web3.js';
 import fs from 'node:fs';
 import * as bitcoin from 'bitcoinjs-lib'; import * as ecc from 'tiny-secp256k1';
 import { listEscrows, PROGRAM_ID } from '../client/solana-swap.js';
-import { makeHtlc, makeHtlcWsh } from '../client/btc-htlc.js';
+import { makeHtlc, makeHtlcWsh, LITECOIN } from '../client/btc-htlc.js';
+import * as ltc from '../client/ltc-net.js';
 import { chainOfNonce, makeZecHtlc, locktimeFor, preimageFromZecRaw } from '../client/zec-htlc.js';
 import * as zec from '../client/zec-net.js';
 import { bundlesOf } from '../client/bundle.js';
@@ -45,17 +46,28 @@ for (const e of escrows.sort((a, b) => Number(b.createdAt - a.createdAt))) {
   }
   // The paying side: the HTLC exists once a taker has accepted. Chain from the nonce byte: Bitcoin (Taproot or P2WSH) or Zcash.
   const chain = chainOfNonce(e.nonce);
-  let htlc = old.htlc || null; let fundedZats = old.fundedZats || 0;
+  let htlc = old.htlc || null; let fundedZats = old.fundedZats || 0, fundedLits = old.fundedLits || 0;
   if (!htlc && e.takerBtcXonly && e.takerBtcXonly !== ZERO)
     try { htlc = chain === 'zec' ? makeZecHtlc({ hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, locktime: locktimeFor({ acceptedAt: e.acceptedAt, btcCsvBlocks: e.btcCsvBlocks }) }).address
+      : chain === 'ltc' ? makeHtlcWsh({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: LITECOIN }).address
       : (chain === 'wsh' ? makeHtlcWsh : makeHtlc)({ bitcoin, hashHex: e.hash, makerXonlyHex: e.btcXonly, takerXonlyHex: e.takerBtcXonly, csvBlocks: e.btcCsvBlocks, network: bitcoin.networks.bitcoin }).address; } catch {}
+  // Litecoin: same P2WSH script, read through litecoinspace (mempool shape) or BlockCypher.
+  if (htlc && chain === 'ltc' && !(receipts.ltcFund && (receipts.ltcClaim || receipts.ltcRefund))) {
+    const txs = await ltc.addressTxs(htlc).catch(() => []);
+    for (const t of txs) {
+      const out = t.vout.find(o => o.scriptpubkey_address === htlc);
+      if (out && !receipts.ltcFund) { receipts.ltcFund = t.txid; fundedLits = out.value; fees.ltcFundLits = t.fee || 0; }
+      const vin = t.vin.find(i => i.prevout?.scriptpubkey_address === htlc);
+      if (vin) { const k = vin.witness?.length === 4 ? 'ltcClaim' : 'ltcRefund'; receipts[k] = t.txid; fees.ltcSpendLits = t.fee || 0; }
+    }
+  }
   if (htlc && chain === 'zec' && !(receipts.zecFund && (receipts.zecClaim || receipts.zecRefund))) {
     const txs = await zec.addressTxs(htlc).catch(() => []);
     const fund = txs.filter(t => t.delta_zat > 0).at(-1), spend = txs.find(t => t.delta_zat < 0);
     if (fund) { receipts.zecFund = fund.txid; fundedZats = fund.delta_zat; fees.zecFundZats = fund.fee_zat || 0; }
     if (spend) { const raw = await zec.rawTx(spend.txid).catch(() => null); const sec = raw ? preimageFromZecRaw(raw) : null; receipts[sec ? 'zecClaim' : 'zecRefund'] = spend.txid; fees.zecSpendZats = spend.fee_zat || 0; }
   }
-  if (htlc && chain !== 'zec' && !(receipts.btcFund && (receipts.btcClaim || receipts.btcRefund))) {
+  if (htlc && chain !== 'zec' && chain !== 'ltc' && !(receipts.btcFund && (receipts.btcClaim || receipts.btcRefund))) {
     const txs = await api(`/address/${htlc}/txs`) || [];
     for (const t of txs) {
       const out = t.vout.find(o => o.scriptpubkey_address === htlc);
@@ -74,21 +86,21 @@ for (const e of escrows.sort((a, b) => Number(b.createdAt - a.createdAt))) {
     escrow: id, maker: e.maker.toBase58(), taker: e.taker.toBase58() === '11111111111111111111111111111111' ? null : e.taker.toBase58(),
     mint, decimals: decimalsOf[mint], amount: e.amount.toString(), wantSats: e.wantSats.toString(), hash: e.hash,
     preimage: e.preimage === ZERO ? null : e.preimage, expiry: Number(e.expiry), createdAt: new Date(Number(e.createdAt) * 1000).toISOString(),
-    settledAt, settleMin, status: e.statusText, chain, btcCsvBlocks: e.btcCsvBlocks, htlc, fundedSats, ...(chain === 'zec' ? { fundedZats } : {}), fees, receipts,
+    settledAt, settleMin, status: e.statusText, chain, btcCsvBlocks: e.btcCsvBlocks, htlc, fundedSats, ...(chain === 'zec' ? { fundedZats } : {}), ...(chain === 'ltc' ? { fundedLits } : {}), fees, receipts,
   });
 }
 // Split settlement: escrows of one maker behind one hash. Each row learns its siblings; the secret opens all of them.
 let bundles = 0;
 for (const legs of bundlesOf(offers)) {
   bundles++;
-  const ids = legs.map(l => l.escrow); const allFunded = legs.every(l => l.receipts.btcFund || l.receipts.zecFund);
+  const ids = legs.map(l => l.escrow); const allFunded = legs.every(l => l.receipts.btcFund || l.receipts.zecFund || l.receipts.ltcFund);
   for (const l of legs) l.bundle = { size: legs.length, legs: ids.filter(x => x !== l.escrow), chains: [...new Set(legs.map(x => x.chain))], allFunded };
 }
 const settled = offers.filter(o => o.status === 'claimed' && o.settledAt);
 const mins = settled.map(o => (new Date(o.settledAt) - new Date(o.createdAt)) / 60000).sort((a, b) => a - b);
 const feed = {
   network: 'mainnet', program: PROGRAM_ID.toBase58(), slot: await c.getSlot(), offers,
-  funded: offers.filter(o => o.receipts.btcFund || o.receipts.zecFund).length, bundles,
+  funded: offers.filter(o => o.receipts.btcFund || o.receipts.zecFund || o.receipts.ltcFund).length, bundles,
   medianSettleMin: mins.length ? Math.round(mins[Math.floor(mins.length / 2)]) : null,
   at: new Date().toISOString(),
 };

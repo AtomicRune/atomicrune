@@ -36,9 +36,9 @@ Optional environment: `SOLANA_RPC` (default `https://api.mainnet-beta.solana.com
 | `escrow` | one escrow decoded: parties, amount, sats wanted, hash, secret if claimed, expiry, chain, and the HTLC address once a taker has accepted | Solana |
 | `verify` | the whole swap: escrow, HTLC rebuilt, funding and spend on BTC or ZEC, secret extracted from the claim and checked on both chains. Each check is pass or fail | Solana + Bitcoin or Zcash |
 | `bundle` | split settlement: the escrows of one maker behind one hash read as one deal. Every leg with its chain, state, price and HTLC funding, and whether the maker may claim yet (only once every leg is funded) | Solana + Bitcoin or Zcash |
-| `htlc_address` | the address for a hash, two keys and a refund delay, computed locally: Bitcoin Taproot (`btc`), Bitcoin P2WSH with no key path (`wsh`) or Zcash (`zec`). Check an address before paying it | nothing |
-| `secret` | a fresh secret, its hash and a nonce for `btc`, `wsh` or `zec`, for a maker about to lock. Returned to the caller only, never stored | nothing |
-| `chains` | Solana slot, Bitcoin height and fee hints, Zcash height and active upgrade | all three |
+| `htlc_address` | the address for a hash, two keys and a refund delay, computed locally: Bitcoin Taproot (`btc`), Bitcoin P2WSH with no key path (`wsh`), Litecoin (`ltc`, the same P2WSH script) or Zcash (`zec`). Check an address before paying it | nothing |
+| `secret` | a fresh secret, its hash and a nonce for `btc`, `wsh`, `ltc` or `zec`, for a maker about to lock. Returned to the caller only, never stored | nothing |
+| `chains` | Solana slot, Bitcoin height and fee hints, Litecoin height, Zcash height and active upgrade, Monero height | all of them |
 | `xmr` | the Monero leg: how it works; an XMR-program escrow decoded with the swap address rebuilt from its two points, the revealed scalar and who can sweep; or an address computed locally from two points | nothing, or Solana |
 | `quantum` | post-quantum posture: what a quantum computer would break here and what it would not. With an address: that swap's live exposure, keys public since when, key path or not, seconds the coins sat in the HTLC | nothing, or Solana + Bitcoin or Zcash |
 

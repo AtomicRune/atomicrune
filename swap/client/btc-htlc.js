@@ -102,3 +102,7 @@ export function buildRefundWsh({ bitcoin, htlc, utxo, takerSigner, toAddress, fe
   psbt.finalizeInput(0, (idx, input) => ({ finalScriptWitness: witnessStack([Buffer.from(input.partialSig[0].signature), Buffer.alloc(0), htlc.witnessScript]) }));
   return psbt.extractTransaction();
 }
+
+// Litecoin: the same P2WSH script, byte for byte, on a chain with the same opcodes (CSV since 2016, SegWit since 2017).
+// Only the address prefix changes. Escrow nonce top byte 3.
+export const LITECOIN = { messagePrefix: '\x19Litecoin Signed Message:\n', bech32: 'ltc', bip32: { public: 0x019da462, private: 0x019d9cfe }, pubKeyHash: 0x30, scriptHash: 0x32, wif: 0xb0 };

@@ -69,9 +69,9 @@ export function makeZecHtlc({ hashHex, makerXonlyHex, takerXonlyHex, locktime, n
   return { address: base58check(network.p2sh, scriptHash), redeem, redeemHex: hex(redeem), scriptPubKey, locktime, network, makerPub: maker, takerPub: taker };
 }
 // Which chain the taker pays on: the top byte of the escrow nonce (chosen by the maker at lock, part of the PDA seeds,
-// readable by anyone). 0 = Bitcoin Taproot (default), 1 = Zcash, 2 = Bitcoin P2WSH (no key path). The program never looks at it.
-export const CHAIN_BYTE = { btc: 0, zec: 1, wsh: 2 };
-export function chainOfNonce(nonce) { const top = Number(BigInt(nonce) >> 56n); return top === 1 ? 'zec' : top === 2 ? 'wsh' : 'btc'; }
+// readable by anyone). 0 = Bitcoin Taproot (default), 1 = Zcash, 2 = Bitcoin P2WSH (no key path), 3 = Litecoin (same P2WSH script). The program never looks at it.
+export const CHAIN_BYTE = { btc: 0, zec: 1, wsh: 2, ltc: 3 };
+export function chainOfNonce(nonce) { const top = Number(BigInt(nonce) >> 56n); return top === 1 ? 'zec' : top === 2 ? 'wsh' : top === 3 ? 'ltc' : 'btc'; }
 export function nonceFor(chain, random = BigInt(Math.floor(Math.random() * 2 ** 48))) { return (BigInt(CHAIN_BYTE[chain]) << 56n) | (random & ((1n << 56n) - 1n)); }
 export function locktimeFor({ acceptedAt, btcCsvBlocks }) { return Number(acceptedAt) + Number(btcCsvBlocks) * 600; }
 

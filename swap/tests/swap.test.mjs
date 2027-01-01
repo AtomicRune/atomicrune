@@ -6,7 +6,7 @@ import { createMint, getOrCreateAssociatedTokenAccount, mintTo, getAccount } fro
 import fs from 'node:fs'; import { randomBytes } from 'node:crypto';
 import * as bitcoin from 'bitcoinjs-lib'; import * as ecc from 'tiny-secp256k1'; import { ECPairFactory } from 'ecpair';
 import { lockIx, acceptIx, claimIx, refundIx, decodeEscrow, listEscrows, sha256hex, PROGRAM_ID } from '../client/solana-swap.js';
-import { makeHtlc, buildClaim, buildRefund, preimageFromClaimTx, makeHtlcWsh, buildClaimWsh, buildRefundWsh, evenPrivateKey } from '../client/btc-htlc.js';
+import { makeHtlc, buildClaim, buildRefund, preimageFromClaimTx, makeHtlcWsh, buildClaimWsh, buildRefundWsh, evenPrivateKey, LITECOIN } from '../client/btc-htlc.js';
 import { chainOfNonce, nonceFor } from '../client/zec-htlc.js';
 
 bitcoin.initEccLib(ecc); const ECPair = ECPairFactory(ecc);
@@ -93,6 +93,15 @@ function bitcoinTests() {
   const wr = wRefund.ins[0].witness;
   ok(wRefund.ins[0].sequence === 36 && wr.length === 3 && wr[1].length === 0, 'wsh refund: csv sequence set, witness is sig · empty · script');
   ok(chainOfNonce(nonceFor('wsh')) === 'wsh' && chainOfNonce(nonceFor('btc')) === 'btc' && chainOfNonce(nonceFor('zec')) === 'zec', 'nonce: chain byte 2 = P2WSH');
+  // --- Litecoin: the same witness script, the ltc1q prefix, the same spends
+  const ltcH = makeHtlcWsh({ bitcoin, hashHex: hash, makerXonlyHex: xo(makerKp), takerXonlyHex: xo(takerKp), csvBlocks: 36, network: LITECOIN });
+  ok(ltcH.address.startsWith('ltc1q') && ltcH.address.length === 63, 'ltc: P2WSH address ' + ltcH.address);
+  ok(ltcH.witnessScript.equals(wsh.witnessScript), 'ltc: witness script identical to the Bitcoin P2WSH one, byte for byte');
+  const ltcEcdsa = kp => { const kp2 = ECPair.fromPrivateKey(evenPrivateKey(Buffer.from(kp.privateKey), ecc), { network: LITECOIN }); return { publicKey: Buffer.from(kp2.publicKey), sign: h => Buffer.from(kp2.sign(h)) }; };
+  const lClaim = buildClaimWsh({ bitcoin, htlc: ltcH, utxo, preimageHex: preimage, makerSigner: ltcEcdsa(makerKp), toAddress: bitcoin.payments.p2wpkh({ pubkey: Buffer.from(makerKp.publicKey), network: LITECOIN }).address, feeSats: 300, network: LITECOIN });
+  const lw = lClaim.ins[0].witness.map(b => Buffer.from(b).toString('hex'));
+  ok(lw.length === 4 && lw[1] === preimage && preimageFromClaimTx(lw) === preimage, 'ltc claim: same witness shape, preimage recoverable');
+  ok(chainOfNonce(nonceFor('ltc')) === 'ltc', 'nonce: chain byte 3 = Litecoin');
 }
 
 bitcoinTests();
