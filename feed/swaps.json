@@ -1,8 +1,97 @@
 {
  "network": "mainnet",
  "program": "5J3jasFCxC2VYransEAhNabPKiT7o9qZbQU4goGben5U",
- "slot": 487140627,
+ "slot": 488708259,
  "offers": [
+  {
+   "escrow": "8KASWEEV8v15TovYgRxeGLc5BveYfnDU5fHXgBxVYnng",
+   "maker": "AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G",
+   "taker": "GeBszHeaxbkP1tBhFvHas77A9ga1wsDeoW3xgEiXaqW2",
+   "mint": "8QnFSmxgLAq1sRvgsBjVPwMCFkFa9RBmzQWrQX1wdcZm",
+   "decimals": 6,
+   "amount": "500000000",
+   "wantSats": "1500",
+   "hash": "d6962f6dfd0568568e9f4a1554de160d628cfe52915b106694f0a89f00aeeade",
+   "preimage": "e0c68387774e38ceef411071bca7e28ce87a66edf6318ef7d2ff4c28716a92e0",
+   "expiry": 1798916426,
+   "createdAt": "2027-01-01T19:00:26.000Z",
+   "settledAt": "2027-01-01T19:22:00.000Z",
+   "settleMin": 22,
+   "status": "claimed",
+   "chain": "wsh",
+   "btcCsvBlocks": 36,
+   "htlc": "bc1qjy5eeyj3ffnpe6hetvv86aspn7v63rg89gg9n2srt5nmq5xvgvnsexkmu0",
+   "fundedSats": 1500,
+   "fees": {
+    "solLamports": 15000,
+    "btcFundSats": 320,
+    "btcSpendSats": 340
+   },
+   "receipts": {
+    "lock": "3N5w9tqyEnrfPVVeJE3sgUCTuC6ezHqX4wzA9JheZ6BV6pKdFzrpNcMNFZvjfMk17mFUhZGaycSVU7PxUzKTQuRL",
+    "accept": "4fzXx6Fwk2vGzfZMkAWT7vBQwEb3J7kqjyYoPMoTMix3WZdN9DYUoiiK4gunEBkWquYD5E7ZsmoSUqoGMMPfktzX",
+    "solClaim": "29sYGYRjLPj5fJ2GSYFGRdUMTfeeqBdYR1g7kJzPg2E2U6qumsxrwbEYDmuFnao7eTnWbibLt9u6BWkXRbqqi4td",
+    "btcClaim": "433c2e6d09185d92dbaa96d6c6ff99a9387e61fb5b2a3aa3692e678cb524fb16",
+    "btcFund": "3d908412ca24541cdcfcd8888f9330b0fedd4f7e4ac05ebf9c94f7d18d145f9b"
+   },
+   "bundle": {
+    "size": 2,
+    "legs": [
+     "AR1irFS5LiPLarN9BX6XfjuWE34o8gYQAY16U3yyWXSK"
+    ],
+    "chains": [
+     "wsh",
+     "zec"
+    ],
+    "allFunded": true
+   }
+  },
+  {
+   "escrow": "AR1irFS5LiPLarN9BX6XfjuWE34o8gYQAY16U3yyWXSK",
+   "maker": "AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G",
+   "taker": "GeBszHeaxbkP1tBhFvHas77A9ga1wsDeoW3xgEiXaqW2",
+   "mint": "8QnFSmxgLAq1sRvgsBjVPwMCFkFa9RBmzQWrQX1wdcZm",
+   "decimals": 6,
+   "amount": "500000000",
+   "wantSats": "60000",
+   "hash": "d6962f6dfd0568568e9f4a1554de160d628cfe52915b106694f0a89f00aeeade",
+   "preimage": "e0c68387774e38ceef411071bca7e28ce87a66edf6318ef7d2ff4c28716a92e0",
+   "expiry": 1798916426,
+   "createdAt": "2027-01-01T19:00:26.000Z",
+   "settledAt": "2027-01-01T19:22:00.000Z",
+   "settleMin": 22,
+   "status": "claimed",
+   "chain": "zec",
+   "btcCsvBlocks": 36,
+   "htlc": "t3XSwrJtKma7mhqZsr1WnJYpNr8z6uUoPUy",
+   "fundedSats": 0,
+   "fundedZats": 60000,
+   "fees": {
+    "solLamports": 15000,
+    "btcFundSats": 0,
+    "btcSpendSats": 0,
+    "zecFundZats": 10000,
+    "zecSpendZats": 10000
+   },
+   "receipts": {
+    "lock": "3N5w9tqyEnrfPVVeJE3sgUCTuC6ezHqX4wzA9JheZ6BV6pKdFzrpNcMNFZvjfMk17mFUhZGaycSVU7PxUzKTQuRL",
+    "accept": "4fzXx6Fwk2vGzfZMkAWT7vBQwEb3J7kqjyYoPMoTMix3WZdN9DYUoiiK4gunEBkWquYD5E7ZsmoSUqoGMMPfktzX",
+    "solClaim": "29sYGYRjLPj5fJ2GSYFGRdUMTfeeqBdYR1g7kJzPg2E2U6qumsxrwbEYDmuFnao7eTnWbibLt9u6BWkXRbqqi4td",
+    "zecFund": "4850c0ddd17d35dab8e0af5d509dd8d924f285b95b83cade0a525b758308830b",
+    "zecClaim": "eb13eff98fb1325e6a55d4bedaab2640d8d50a19112d6394066bdb22bde97d1f"
+   },
+   "bundle": {
+    "size": 2,
+    "legs": [
+     "8KASWEEV8v15TovYgRxeGLc5BveYfnDU5fHXgBxVYnng"
+    ],
+    "chains": [
+     "wsh",
+     "zec"
+    ],
+    "allFunded": true
+   }
+  },
   {
    "escrow": "7Vw56kVcF4pjxTEK7cHSSrYadyAbQDNbPvJmKrrgVqga",
    "maker": "AAUg4CLnzHXXSB4YRUWadF4dysvDhByjcsaenhPsnQ4G",
@@ -18,6 +107,7 @@
    "settledAt": "2026-12-28T21:00:26.000Z",
    "settleMin": 22,
    "status": "claimed",
+   "chain": "wsh",
    "btcCsvBlocks": 36,
    "htlc": "bc1qvp703xu2ffkz8pksz9cqxkfu75szznp883w48je003hzaysjvm2q4c9jvz",
    "fundedSats": 2000,
@@ -49,6 +139,7 @@
    "settledAt": "2026-12-20T16:14:45.000Z",
    "settleMin": 26,
    "status": "claimed",
+   "chain": "btc",
    "btcCsvBlocks": 36,
    "htlc": "bc1pheek7xae2g30dq3hnsyqmzcng0c94e4plp5q7psr3ccu66rhf98s6et6wt",
    "fundedSats": 5839,
@@ -66,7 +157,8 @@
    }
   }
  ],
- "funded": 2,
- "medianSettleMin": 26,
- "at": "2026-12-28T21:09:19.735Z"
+ "funded": 4,
+ "bundles": 1,
+ "medianSettleMin": 22,
+ "at": "2027-01-01T19:22:50.281Z"
 }

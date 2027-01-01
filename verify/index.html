@@ -71,7 +71,7 @@ async function run(){
     else verdict=`<p class="verdict">Escrow is ${st}. No secret revealed yet.</p>`;
     out.innerHTML=verdict+`<div class="k">
       <span>state</span><b class="ok">${st}</b>
-      <span>taker pays on</span><b>${e.CH}${e.chain==='zec'?' · P2SH HTLC on the transparent pool, OP_CHECKLOCKTIMEVERIFY refund':' · Taproot HTLC, OP_CHECKSEQUENCEVERIFY refund'}</b>
+      <span>taker pays on</span><b>${e.CH}${e.chain==='zec'?' · P2SH HTLC on the transparent pool, OP_CHECKLOCKTIMEVERIFY refund':e.chain==='wsh'?' · P2WSH HTLC, no key path, OP_CHECKSEQUENCEVERIFY refund':' · Taproot HTLC, OP_CHECKSEQUENCEVERIFY refund'}</b>
       <span>escrow hash</span><b>${e.hash}</b>
       <span>secret on chain</span><b>${e.preimage===ZERO?'— (not claimed yet)':e.preimage}</b>
       <span>amount</span><b>${e.amount.toString()} base units of ${e.mint}</b>
@@ -85,9 +85,10 @@ async function run(){
       <span>accepted</span><b>${e.acceptedAt?dt(e.acceptedAt):'—'}</b>
       <span>expiry</span><b>${dt(e.expiry)}</b>
       <span>explorer</span><b><a href="https://solscan.io/account/${esc}" target="_blank" rel="noopener">solscan.io/account/${esc.slice(0,8)}…</a></b>
-    </div><div id="btc"></div><div id="quantum"></div>`;
+    </div><div id="btc"></div><div id="bundle"></div><div id="quantum"></div>`;
     const info=e.chain==='zec'?await zcashSide(e):await bitcoinSide(e);
     quantumSide(e,info);
+    bundleSide(esc,e,net);
   }catch(err){ out.innerHTML='<p class="verdict">'+err.message+'</p>'; }
 }
 function moneroView(esc,net,e){
@@ -168,6 +169,25 @@ async function zcashSide(e){
   else rows+=`<span>spent</span><b>— not spent</b>`;
   b.innerHTML='<div class="sec">Zcash side · rebuilt in your browser</div><div class="k">'+rows+'</div>';
   return {chain:'zec',kind:'P2SH',keyPath:false,fundTime:fund?.time||null,spendTime:spend?.time||null,funded:!!fund,spent:!!spend,fundBlock:fund?.height,spendBlock:spend?.height};
+}
+/* Split settlement: other escrows of the same maker behind the same hash. One secret opens all of them (docs/split.md). */
+async function bundleSide(esc,e,net){
+  const el=$('bundle'); const chainOf=b=>b===1?'zec':b===2?'wsh':'btc';
+  let legs=[];
+  // 1. the ledger feed (same origin, already grouped by the indexer)
+  if(net==='mainnet'){ try{ const f=await fetch('/feed/swaps.json',{cache:'no-store'}).then(r=>r.json()); const row=(f.offers||[]).find(o=>o.escrow===esc); if(row?.bundle){ legs=[row,...row.bundle.legs.map(id=>f.offers.find(o=>o.escrow===id)).filter(Boolean)].map(o=>({escrow:o.escrow,maker:o.maker,wants:BigInt(o.wantSats),chain:o.chain||'btc',status:o.status})); } }catch{} }
+  // 2. the chain, for escrows the feed has not seen yet (getProgramAccounts with a memcmp on the hash at byte 144; the public Solana RPC allows it)
+  if(!legs.length){ const url=net==='devnet'?DEVNET:(QS.get('rpc')||'https://api.mainnet-beta.solana.com');
+    const hashB58=b58(Uint8Array.from(e.hash.match(/../g).map(x=>parseInt(x,16))));
+    const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'getProgramAccounts',params:[PROGRAM,{encoding:'base64',filters:[{dataSize:316},{memcmp:{offset:144,bytes:hashB58}}]}]})}).then(r=>r.json()).catch(()=>null);
+    legs=(r?.result||[]).map(a=>{const d=Uint8Array.from(atob(a.account.data[0]),c=>c.charCodeAt(0));const dv=new DataView(d.buffer);return {escrow:a.pubkey,maker:b58(d.subarray(8,40)),wants:dv.getBigUint64(224,true),chain:chainOf(Number(d[273])),status:['open','claimed','refunded','accepted'][d[274]]||'?'}}).filter(l=>l.maker===e.maker); }
+  if(legs.length<2){ el.innerHTML=''; return; }
+  const rows=legs.map(l=>`<span>${l.escrow===esc?'this escrow':'sibling'}</span><b>${l.escrow===esc?l.escrow:`<a href="/verify?escrow=${l.escrow}">${l.escrow}</a>`} · ${l.chain==='zec'?'Zcash':l.chain==='wsh'?'Bitcoin P2WSH':'Bitcoin Taproot'} · ${l.status==='claimed'?'settled':l.status} · wants ${Number(l.wants).toLocaleString('en-US')} ${l.chain==='zec'?'zats':'sats'}</b>`).join('');
+  const revealed=e.preimage!=='0'.repeat(64);
+  el.innerHTML=`<div class="sec">Split settlement · ${legs.length} escrows of this maker share this hash</div><div class="k">${rows}
+    <span>rule</span><b>the maker claims nothing until every leg is funded: the secret is shared, so the first claim opens every escrow</b>
+    <span>secret</span><b class="${revealed?'ok':''}">${revealed?'revealed · every leg is open to its taker':'not revealed yet'}</b>
+    <span>read more</span><b><a href="https://github.com/AtomicRune/atomicrune/blob/main/docs/split.md" target="_blank" rel="noopener">docs/split.md</a> · the MCP tool <code class="m">bundle</code></b></div>`;
 }
 /* What a quantum computer would and would not open in this swap. Same map as docs/quantum.md and the MCP `quantum` tool. */
 function quantumSide(e,info){
