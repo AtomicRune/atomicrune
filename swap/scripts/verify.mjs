@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Verify a swap from the terminal, without the website: reads the escrow from Solana, rebuilds the HTLC address on
 // the other chain (Bitcoin Taproot, Bitcoin P2WSH or Zcash, as the escrow nonce says), reads it there and checks the secret on both
-// chains against the hash. Read-only, no keys.
+// chains against the hash. If other escrows of the same maker share the hash (a split settlement), lists them too. Read-only, no keys.
 //   node swap/scripts/verify.mjs <escrow address> [secret hex]
 // Exit code 0 when everything is consistent, 1 when something does not add up.
 import { Connection, PublicKey } from '@solana/web3.js';
 import * as bitcoin from 'bitcoinjs-lib'; import * as ecc from 'tiny-secp256k1';
-import { decodeEscrow, PROGRAM_ID, sha256hex } from '../client/solana-swap.js';
+import { decodeEscrow, listEscrows, PROGRAM_ID, sha256hex } from '../client/solana-swap.js';
+import { bundleOf, bundleState } from '../client/bundle.js';
 import { makeHtlc, makeHtlcWsh, preimageFromClaimTx } from '../client/btc-htlc.js';
 import { makeZecHtlc, locktimeFor, chainOfNonce, preimageFromZecRaw } from '../client/zec-htlc.js';
 import * as zec from '../client/zec-net.js';
@@ -62,5 +63,14 @@ else if (chain === 'zec') {
     if (claim) { const s = preimageFromClaimTx(spend.w); const ok = s && sha256hex(s) === e.hash; (ok ? row : fail)('secret on bitcoin', (s || '?') + (ok ? ' · sha256 matches the hash' : ' · does NOT match'));
       if (s && e.preimage !== ZERO) (s === e.preimage ? row : fail)('both chains', s === e.preimage ? 'same secret on Bitcoin and Solana' : 'secrets differ'); } }
   else row('spent', '— not spent');
+}
+// Split settlement: other escrows of the same maker behind the same hash. One secret opens all of them.
+const siblings = bundleOf(await listEscrows(c, { hash: e.hash }).catch(() => []), e.hash, e.maker.toBase58()).filter(x => x.address.toBase58() !== addr);
+if (siblings.length) {
+  const b = bundleState([{ ...e, address: new PublicKey(addr) }, ...siblings]);
+  console.log(`\nBUNDLE · ${b.size} escrows share this hash (split settlement)`);
+  for (const l of b.legs) row(l.escrow === addr ? 'this escrow' : 'sibling', `${l.escrow} · ${l.chain} · ${l.state} · wants ${l.wants}`);
+  row('rule', b.rule);
+  row('secret', b.revealed ? 'revealed: every leg is open to its taker' : 'not revealed yet');
 }
 console.log(bad ? `\n${bad} check(s) failed` : '\nconsistent'); process.exit(bad ? 1 : 0);

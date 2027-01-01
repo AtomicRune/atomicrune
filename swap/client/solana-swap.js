@@ -62,9 +62,11 @@ export function decodeEscrow(data) {
   e.statusText = ['open', 'claimed', 'refunded', 'accepted'][e.status] || 'unknown';
   return e;
 }
-export async function listEscrows(connection, { mint } = {}) {
+export const HASH_OFFSET = 8 + 32 * 4 + 8; // where the 32-byte hash sits in the account (after discriminator, 4 keys, amount)
+export async function listEscrows(connection, { mint, hash } = {}) {
   const filters = [{ dataSize: 8 + 32 * 4 + 8 + 32 + 32 + 8 + 8 + 8 + 32 + 2 + 8 + 1 + 1 + 32 + 8 }];
   if (mint) filters.push({ memcmp: { offset: 8 + 32, bytes: mint.toBase58() } });
+  if (hash) filters.push({ memcmp: { offset: HASH_OFFSET, bytes: new PublicKey(Buffer.from(hash, 'hex')).toBase58() } }); // 32 bytes, base58 like a key
   const accs = await connection.getProgramAccounts(PROGRAM_ID, { filters });
   return accs.map(a => ({ address: a.pubkey, ...decodeEscrow(a.account.data) }));
 }

@@ -155,10 +155,13 @@ export function buildZecRefund({ ecc, htlc, utxo, takerPriv, toAddress, feeZats 
   return spend({ ecc, htlc, utxo, privKey: takerPriv, toAddress, feeZats, branchId, lockTime: htlc.locktime, sequence: 0xfffffffe, unlock: Uint8Array.from([OP.FALSE]) });
 }
 // Plain P2PKH spend (one input, one output), used to move funds out of a test key. Same ZIP-244 signing.
-export function buildP2pkhSpend({ ecc, utxo, priv, fromAddress, toAddress, feeZats = ZIP317_FEE(1, 1), branchId, network = MAINNET, expiryHeight = 0 }) {
-  const value = BigInt(utxo.value) - BigInt(feeZats); if (value <= 0n) throw new Error('fee exceeds the utxo');
+// `outputs` = [{ address, value }] pays several places (e.g. an HTLC plus change); without it everything minus the fee goes to `toAddress`.
+export function buildP2pkhSpend({ ecc, utxo, priv, fromAddress, toAddress, outputs, feeZats = ZIP317_FEE(1, outputs?.length || 1), branchId, network = MAINNET, expiryHeight = 0 }) {
   const spk = scriptPubKeyOf(fromAddress, network);
-  const tx = { branchId, lockTime: 0, expiryHeight, inputs: [{ txid: utxo.txid, vout: utxo.vout, sequence: 0xffffffff }], outputs: [{ value, scriptPubKey: scriptPubKeyOf(toAddress, network) }] };
+  let outs;
+  if (outputs) { outs = outputs.map(o => ({ value: BigInt(o.value), scriptPubKey: scriptPubKeyOf(o.address, network) })); const sum = outs.reduce((s, o) => s + o.value, 0n); if (sum + BigInt(feeZats) > BigInt(utxo.value)) throw new Error(`outputs ${sum} + fee ${feeZats} exceed the utxo ${utxo.value}`); }
+  else { const value = BigInt(utxo.value) - BigInt(feeZats); if (value <= 0n) throw new Error('fee exceeds the utxo'); outs = [{ value, scriptPubKey: scriptPubKeyOf(toAddress, network) }]; }
+  const tx = { branchId, lockTime: 0, expiryHeight, inputs: [{ txid: utxo.txid, vout: utxo.vout, sequence: 0xffffffff }], outputs: outs };
   const digest = sighashV5(tx, 0, [{ value: BigInt(utxo.value), scriptPubKey: spk }]);
   const sig = derSig(u8(ecc.sign(digest, u8(priv))), 0x01);
   tx.inputs[0].scriptSig = concat(push(sig), push(u8(ecc.pointFromScalar(u8(priv), true))));

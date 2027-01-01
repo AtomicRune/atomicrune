@@ -98,3 +98,27 @@ function bitcoinTests() {
 bitcoinTests();
 if (process.argv.includes('--devnet')) await solanaTests();
 console.log('done');
+
+// ---- split settlement (offline): bundles are escrows of one maker behind one hash; the maker claims only once every leg is funded
+{
+  const { bundlesOf, bundleOf, bundleState } = await import('../client/bundle.js');
+  const { HASH_OFFSET } = await import('../client/solana-swap.js');
+  ok(HASH_OFFSET === 144, 'hash sits at byte 144 of the escrow account (8 + 4 keys + amount)');
+  const Z = '00'.repeat(32); const H = 'ab'.repeat(32);
+  const leg = (escrow, chain, status, extra = {}) => ({ escrow, maker: 'M', taker: status === 'open' ? null : 'T', mint: 'X', amount: '1', wantSats: '1000', hash: H, preimage: null, nonce: nonceFor(chain).toString(), status, ...extra });
+  const legs = [leg('A', 'wsh', 'accepted'), leg('B', 'zec', 'accepted')];
+  const plain = leg('C', 'btc', 'open', { hash: 'cd'.repeat(32) });
+  const other = leg('D', 'btc', 'open', { maker: 'N' }); // same hash, different maker: not the same deal
+  const bs = bundlesOf([...legs, plain, other]);
+  ok(bs.length === 1 && bs[0].length === 2, 'one bundle of two legs; a lone escrow and another maker\'s are not part of it');
+  ok(bundleOf([...legs, other], H, 'M').length === 2, 'bundleOf filters by hash and maker');
+  const st = bundleState(legs);
+  ok(st.size === 2 && st.chains.join(',') === 'wsh,zec' && st.accepted && st.claimable === null, 'state without funding data: accepted, chains listed, claimable unknown');
+  ok(bundleState(legs, { A: true, B: false }).claimable === false, 'one leg unfunded: the maker must not claim');
+  ok(bundleState(legs, { A: true, B: true }).claimable === true, 'every leg funded: the maker may claim');
+  const done = legs.map(l => ({ ...l, status: 'claimed', preimage: 'ef'.repeat(32) }));
+  const ds = bundleState(done, { A: true, B: true });
+  ok(ds.revealed && ds.settled && ds.claimable === false, 'after both claims: revealed, settled, nothing left to claim');
+  const half = [{ ...legs[0], status: 'claimed', preimage: 'ef'.repeat(32) }, legs[1]];
+  ok(bundleState(half, { A: true, B: true }).revealed && !bundleState(half, { A: true, B: true }).settled, 'after the first claim the secret is public and the other leg is still pending');
+}

@@ -5,6 +5,7 @@
 import { createInterface } from 'node:readline';
 import { Connection, PublicKey, bitcoin, ecc } from '../swap/client/libs.js';
 import { decodeEscrow, listEscrows, PROGRAM_ID, sha256hex } from '../swap/client/solana-swap.js';
+import { bundleOf, bundleState } from '../swap/client/bundle.js';
 import { makeHtlc, makeHtlcWsh, preimageFromClaimTx } from '../swap/client/btc-htlc.js';
 import { makeZecHtlc, locktimeFor, chainOfNonce, preimageFromZecRaw, nonceFor } from '../swap/client/zec-htlc.js';
 import * as zec from '../swap/client/zec-net.js';
@@ -52,6 +53,11 @@ async function readEscrow(address) {
   if (!info.owner.equals(PROGRAM_ID)) throw new Error('account is not an AtomicRune escrow (owner ' + info.owner.toBase58() + ')');
   return decodeEscrow(info.data);
 }
+// Split settlement: the other escrows of the same maker behind the same hash (none for a plain swap).
+async function siblingsOf(address, e) {
+  const all = await listEscrows(conn, { hash: e.hash }).catch(() => []);
+  return bundleOf(all, e.hash, e.maker.toBase58()).filter(x => x.address.toBase58() !== address);
+}
 // The other chain, read: funding, spend, and the secret if the spend was a claim.
 async function readOtherChain(e, htlc) {
   if (!htlc) return null;
@@ -84,7 +90,8 @@ const tools = {
       chains: { btc: { script: 'Taproot P2TR, claim leaf OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG, refund leaf <n> OP_CHECKSEQUENCEVERIFY OP_DROP <taker> OP_CHECKSIG, NUMS internal key' },
                wsh: { script: 'P2WSH, one witness script: OP_IF OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG OP_ELSE <n> OP_CHECKSEQUENCEVERIFY OP_DROP <taker> OP_CHECKSIG OP_ENDIF. No key path: the chain shows sha256(script) until the spend. Escrow nonce top byte 2' },
                 zec: { script: 'P2SH on the transparent pool (t3), OP_IF OP_SHA256 <hash> OP_EQUALVERIFY <maker> OP_CHECKSIG OP_ELSE <locktime> OP_CHECKLOCKTIMEVERIFY OP_DROP <taker> OP_CHECKSIG OP_ENDIF, locktime = acceptedAt + blocks × 600 s' } },
-      chainByte: 'the top byte of the escrow nonce: 0 Bitcoin, 1 Zcash',
+      chainByte: 'the top byte of the escrow nonce: 0 Bitcoin Taproot, 1 Zcash, 2 Bitcoin P2WSH',
+      split: { what: 'several escrows of one maker behind one hash are one deal: a Rune sale paid part in BTC and part in ZEC, or two Runes for one payment. One secret opens every leg', rule: 'the maker claims nothing until every leg is funded', tool: 'bundle', doc: 'docs/split.md' },
       monero: { program: XMR_PROGRAM_ID.toBase58(), status: 'live on mainnet since 2026-12-25, immutable (upgrade authority burned)', lock: 'no hash: the escrow stores two ed25519 points K_m and K_t. The taker pays XMR to the address whose spend key is k_m + k_t. claim must reveal k_t (maker then sweeps the XMR), refund after expiry must reveal k_m (taker sweeps it back). Monero runs no script.', tool: 'xmr', doc: 'docs/monero.md' },
       instructions: ['lock', 'accept', 'claim', 'refund'], expiryBounds: '30 minutes to 14 days',
       rule: "the taker's refund on BTC/ZEC must open before the maker's Solana expiry, with margin on each side",
@@ -103,9 +110,10 @@ const tools = {
     },
   },
   escrow: {
-    description: 'Decode one escrow account from Solana: parties, amount, sats wanted, hash, secret if claimed, expiry, chain (btc or zec) and, once a taker has accepted, the HTLC address on the other chain rebuilt from the on-chain data.',
+    description: 'Decode one escrow account from Solana: parties, amount, sats wanted, hash, secret if claimed, expiry, chain (btc, wsh or zec) and, once a taker has accepted, the HTLC address on the other chain rebuilt from the on-chain data. If the maker has other escrows behind the same hash (a split settlement), `bundle` lists them.',
     input: { type: 'object', properties: { address: { type: 'string', description: 'escrow account (base58)' } }, required: ['address'] },
-    run: async ({ address }) => { const e = await readEscrow(address); return { ...viewEscrow(address, e), htlc: htlcOf(e), explorer: `https://solscan.io/account/${address}` }; },
+    run: async ({ address }) => { const e = await readEscrow(address); const sib = await siblingsOf(address, e);
+      return { ...viewEscrow(address, e), htlc: htlcOf(e), bundle: sib.length ? bundleState([{ ...e, address: new PublicKey(address) }, ...sib]) : null, explorer: `https://solscan.io/account/${address}` }; },
   },
   verify: {
     description: 'Verify a swap end to end, like atomicrune.com/verify: reads the escrow on Solana, rebuilds the HTLC on Bitcoin or Zcash, reads funding and spend there, extracts the secret from the claim and checks it against the hash on both chains. Returns every check with pass/fail. Optionally checks a secret you hold.',
@@ -127,7 +135,29 @@ const tools = {
         }
       } else check('HTLC exists', false, 'no taker yet, so no address exists');
       const expired = Date.now() / 1000 > Number(e.expiry);
-      return { escrow: viewEscrow(address, e), htlc, otherChain: other, expired, consistent: checks.every(c => c.ok), checks };
+      // split settlement: every sibling leg must be funded before the maker's first claim, since that claim opens all of them
+      const sib = await siblingsOf(address, e); let bundle = null;
+      if (sib.length) {
+        const funded = { [address]: !!other?.funded };
+        for (const x of sib) { const h = htlcOf(x); const o = await readOtherChain(x, h); funded[x.address.toBase58()] = !!o?.funded; }
+        bundle = bundleState([{ ...e, address: new PublicKey(address) }, ...sib], funded);
+        check('bundle: every leg funded before the secret was revealed', !bundle.revealed || bundle.allFunded, bundle.legs.map(l => `${l.escrow.slice(0, 8)}… ${l.chain} ${l.funded ? 'funded' : 'not funded'}`).join(' · '));
+      }
+      return { escrow: viewEscrow(address, e), htlc, otherChain: other, bundle, expired, consistent: checks.every(c => c.ok), checks };
+    },
+  },
+  bundle: {
+    description: 'Split settlement: the escrows of one maker that share a hash, read as one deal. Give any escrow of the bundle or the hash itself. Returns every leg (chain, state, price, taker), whether each paying leg is funded, and whether the maker may claim yet: only when every leg is funded, because the first claim reveals the secret that opens all the escrows.',
+    input: { type: 'object', properties: { address: { type: 'string', description: 'any escrow of the bundle (base58)' }, hash: { type: 'string', description: 'or the 32-byte hex hash the legs share' }, maker: { type: 'string', description: 'with hash: restrict to this maker' } } },
+    run: async ({ address, hash, maker }) => {
+      let legs;
+      if (address) { const e = await readEscrow(address); legs = [{ ...e, address: new PublicKey(address) }, ...await siblingsOf(address, e)]; }
+      else if (hash) { const h = hex32(hash, 'hash'); legs = bundleOf(await listEscrows(conn, { hash: h }), h, maker); if (!legs.length) throw new Error('no escrow with that hash'); }
+      else throw new Error('give address or hash');
+      const funded = {}; const htlcs = {};
+      for (const x of legs) { const h = htlcOf(x); const o = await readOtherChain(x, h); const id = x.address.toBase58(); funded[id] = !!o?.funded; htlcs[id] = h ? { chain: h.chain, address: h.address, funded: o?.funded || null, spend: o?.spend || null } : null; }
+      const b = bundleState(legs, funded);
+      return { ...b, legs: b.legs.map(l => ({ ...l, htlc: htlcs[l.escrow] })), isBundle: legs.length > 1, doc: 'https://github.com/AtomicRune/atomicrune/blob/main/docs/split.md' };
     },
   },
   htlc_address: {
@@ -235,7 +265,7 @@ rl.on('line', async line => {
   let msg; try { msg = JSON.parse(line); } catch { return; }
   const { id, method, params } = msg; if (id === undefined) return; // notifications need no answer
   try {
-    if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'atomicrune', version: '1.0.0' }, instructions: 'AtomicRune: atomic swaps BTC/ZEC/XMR ⇄ SPL tokens on Solana. Read-only tools. Start with `protocol`, then `offers` or `verify`.' } });
+    if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'atomicrune', version: '1.0.0' }, instructions: 'AtomicRune: atomic swaps BTC/ZEC/XMR ⇄ SPL tokens on Solana. Read-only tools. Start with `protocol`, then `offers`, `verify` or `bundle` (split settlement).' } });
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });
     if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: Object.entries(tools).map(([name, t]) => ({ name, description: t.description, inputSchema: t.input })) } });
     if (method === 'tools/call') {

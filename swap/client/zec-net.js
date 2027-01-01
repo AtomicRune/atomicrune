@@ -11,7 +11,7 @@ const get = async (url) => { const r = await fetch(url, { headers: UA }); const 
 
 export async function utxos(address) {
   const j = await get(`${EXPLORER}/api/v1/address/${address}/utxos`);
-  return (j.utxos || []).map(u => ({ txid: u.txid, vout: u.vout, value: u.value_zat, height: u.status === 'confirmed' ? u.height : 0, status: u.status }));
+  return (j.utxos || []).map(u => ({ txid: u.txid, vout: u.vout, value: u.value_zat, height: u.status === 'confirmed' || u.status === 'final' ? u.height : 0, status: u.status })); // 'final' = confirmed past the reorg window
 }
 export async function addressTxs(address) { const j = await get(`${EXPLORER}/api/v1/address/${address}/txs`); return j.txs || []; }
 export async function addressInfo(address) { return get(`${EXPLORER}/api/v1/address/${address}`); }
